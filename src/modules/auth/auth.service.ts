@@ -1,90 +1,158 @@
 
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import type { HydratedDocument } from "mongoose";
+
 import User from "./auth.model.js";
-import type { z } from "zod";
-import type { registerSchema, loginSchema } from "./auth.validation.js";
-import { JWT_SECRET } from "../../shared/constants/index.js";
+import type { UserDocument } from "./auth.model.js";
 
-type RegisterInput = z.infer<typeof registerSchema>;
-type LoginInput = z.infer<typeof loginSchema>;
+import {
+    JWT_SECRET,
+    JWT_EXPIRES_IN,
+} from "../../shared/constants/index.js";
 
-const createToken = (user_id: string): string => {
-    const secret = JWT_SECRET;
+import type {
+    AuthenticatedUser,
+    AccessTokenPayload,
+    UserRole,
+} from "./auth.types.js";
 
-    if (!secret || secret.length < 32) {
-        throw new Error("JWT_SECRET must be at least 32 characters");
+import type {
+    LoginInput,
+    RegisterInput,
+} from "./auth.validation.js";
+
+const getUserResponse = (
+    user: HydratedDocument<UserDocument>
+): AuthenticatedUser => ({
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role as UserRole,
+    company_id: user.company_id?.toString() ?? null,
+});
+
+const generateAccessToken = (
+    payload: AccessTokenPayload
+): string => {
+    if (!JWT_SECRET) {
+        throw new Error("JWT_SECRET is not configured");
     }
 
-    return jwt.sign({ sub: user_id }, secret, {
-        expiresIn: "1d",
+    return jwt.sign(payload, JWT_SECRET, {
+        expiresIn: (JWT_EXPIRES_IN || "1d") as NonNullable<jwt.SignOptions["expiresIn"]>,
     });
-}
+};
 
-const publicUser = (user: { _id: unknown; name: string; email: string; role: string; company_id?: unknown; }) => {
-    return {
-        id: String(user._id),
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        companyId: user.company_id ?? null,
-    };
-}
+export const registerUser = async (
+    input: RegisterInput,
+    companyId: string | null = null
+) => {
+    try {
+        const { name, email, password, role } = input;
 
-export const registerUser = async (input: RegisterInput) => {
-    console.log("Registering user with input:", input);
-    const email = input.email.toLowerCase().trim();
+        if (await User.exists({ email })) {
+            return {
+                success: false as const,
+                statusCode: 409,
+                message: "An account with this email already exists",
+            };
+        }
 
-    const existingUser = await User.findOne({ email });
+        if ((role === "candidate" || role === "super-admin") && companyId) {
+            return {
+                success: false as const,
+                statusCode: 400,
+                message: "Invalid company assignment",
+            };
+        }
 
-    if (existingUser) {
-        throw Object.assign(new Error("Email is already registered"), {
-            statusCode: 409,
+        const user = await User.create({
+            name,
+            email,
+            password: await bcrypt.hash(password, 12),
+            role,
+            company_id: companyId,
         });
+
+        const userData = getUserResponse(user);
+
+        return {
+            success: true as const,
+            user: userData,
+            accessToken: generateAccessToken(userData),
+        };
+    } catch (error) {
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === 11000
+        ) {
+            return {
+                success: false as const,
+                statusCode: 409,
+                message: "An account with this email already exists",
+            };
+        }
+
+        throw error;
     }
-
-    const hashedPassword = await bcrypt.hash(input.password, 12);
-
-    const user = await User.create({
-        name: input.name,
-        email,
-        password: hashedPassword,
-        role: "candidate",
-    });
-
-    return {
-        user: publicUser(user),
-        token: createToken(String(user._id)),
-    };
-}
+};
 
 export const loginUser = async (input: LoginInput) => {
-    const email = input.email.toLowerCase().trim();
+    const { email, password } = input;
 
     const user = await User.findOne({ email }).select("+password");
 
     if (!user) {
-        throw Object.assign(new Error("Invalid email or password"), {
+        return {
+            success: false as const,
             statusCode: 401,
-        });
-    }
-
-    const passwordMatches = await bcrypt.compare(input.password, user.password);
-
-    if (!passwordMatches) {
-        throw Object.assign(new Error("Invalid email or password"), {
-            statusCode: 401,
-        });
+            message: "Invalid email or password",
+        };
     }
 
     if (!user.is_active) {
-        throw Object.assign(new Error("Account is disabled"), {
+        return {
+            success: false as const,
             statusCode: 403,
-        });
+            message: "Your account is inactive",
+        };
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordValid) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Invalid email or password",
+        };
+    }
+
+    const userData = getUserResponse(user);
+
+    return {
+        success: true as const,
+        user: userData,
+        accessToken: generateAccessToken(userData),
+    };
+};
+
+export const getCurrentUser = async (userId: string) => {
+    const user = await User.findById(userId);
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
     }
 
     return {
-        user: publicUser(user),
-        token: createToken(String(user._id)),
+        success: true as const,
+        user: getUserResponse(user),
     };
-}
+};
