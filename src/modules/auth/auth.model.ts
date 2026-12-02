@@ -1,6 +1,6 @@
 
 import mongoose, { Schema, type InferSchemaType, type Model, } from "mongoose";
-import { USER_ROLES } from "../../shared/constants/index.js";
+import { USER_ROLES } from "../../shared/constants/index.ts";
 
 const userSchema = new Schema(
     {

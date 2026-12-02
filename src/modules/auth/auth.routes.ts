@@ -1,9 +1,9 @@
 
 import { Router } from "express";
-import { register, login, getMe } from "./auth.controller.js";
-import validateRequest from "../../middleware/validate-request.middleware.js";
-import { registerSchema, loginSchema } from "./auth.validation.js";
-import authenticate from "../../middleware/authenticate.middleware.js";
+import { register, login, getMe } from "./auth.controller.ts";
+import validateRequest from "../../middleware/validate-request.middleware.ts";
+import { registerSchema, loginSchema } from "./auth.validation.ts";
+import authenticate from "../../middleware/authenticate.middleware.ts";
 
 const router = Router();
 

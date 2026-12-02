@@ -1,6 +1,6 @@
 
 import type { Request, Response, NextFunction } from "express";
-import { NODE_ENV } from "../shared/constants/index.js";
+import { NODE_ENV } from "../shared/constants/index.ts";
 
 export const errorHandler = (error: Error & { statusCode?: number }, req: Request, res: Response, next: NextFunction): void => {
     const statusCode = error.statusCode || 500;

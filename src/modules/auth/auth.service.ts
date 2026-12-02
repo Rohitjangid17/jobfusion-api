@@ -3,24 +3,24 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import type { HydratedDocument } from "mongoose";
 
-import User from "./auth.model.js";
-import type { UserDocument } from "./auth.model.js";
+import User from "./auth.model.ts";
+import type { UserDocument } from "./auth.model.ts";
 
 import {
     JWT_SECRET,
     JWT_EXPIRES_IN,
-} from "../../shared/constants/index.js";
+} from "../../shared/constants/index.ts";
 
 import type {
     AuthenticatedUser,
     AccessTokenPayload,
     UserRole,
-} from "./auth.types.js";
+} from "./auth.types.ts";
 
 import type {
     LoginInput,
     RegisterInput,
-} from "./auth.validation.js";
+} from "./auth.validation.ts";
 
 const getUserResponse = (
     user: HydratedDocument<UserDocument>

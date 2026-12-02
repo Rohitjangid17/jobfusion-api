@@ -1,9 +1,9 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import { apiRoutes } from "./routes/index.js";
-import { CLIENT_URL } from "./shared/constants/index.js";
-import { errorHandler } from "./middleware/error.middleware.js";
+import { apiRoutes } from "./routes/index.ts";
+import { CLIENT_URL } from "./shared/constants/index.ts";
+import { errorHandler } from "./middleware/error.middleware.ts";
 
 const app = express();
 

@@ -1,6 +1,6 @@
 
 import { z } from "zod";
-import { USER_ROLES } from "../../shared/constants/index.js";
+import { USER_ROLES } from "../../shared/constants/index.ts";
 
 export const registerSchema = z.object({
     name: z.string().trim().min(2, "Name must be at least 2 characters").max(100, "Name cannot exceed 100 characters"),

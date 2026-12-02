@@ -1,6 +1,6 @@
 
 import mongoose from "mongoose";
-import { MONGODB_URI } from "../shared/constants/index.js";
+import { MONGODB_URI } from "../shared/constants/index.ts";
 
 const connectDatabase = async (): Promise<void> => {
   try {

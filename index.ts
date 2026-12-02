@@ -1,2 +1,2 @@
 import "dotenv/config";
-import "./src/server.js";
+import "./src/server.ts";

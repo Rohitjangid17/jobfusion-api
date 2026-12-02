@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { registerUser } from "../auth/auth.service.js";
-import type { CreateAdminInput } from "./admins.validation.js";
+import { registerUser } from "../auth/auth.service.ts";
+import type { CreateAdminInput } from "./admins.validation.ts";
 
 export const createAdmin = async (
     req: Request,

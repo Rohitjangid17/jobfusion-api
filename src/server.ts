@@ -1,6 +1,6 @@
-import connectDatabase from "./config/database.js";
-import app from "./main.js";
-import { PORT } from "./shared/constants/index.js";
+import connectDatabase from "./config/database.ts";
+import app from "./main.ts";
+import { PORT } from "./shared/constants/index.ts";
 
 const startServer = async () => {
   try {

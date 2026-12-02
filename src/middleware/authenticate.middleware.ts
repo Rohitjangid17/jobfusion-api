@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken"
-import { JWT_SECRET } from "../shared/constants/index.js";
-import type { AuthenticatedRequest, AccessTokenPayload } from "../modules/auth/auth.types.js";
-import User from "../modules/auth/auth.model.js";
+import { JWT_SECRET } from "../shared/constants/index.ts";
+import type { AuthenticatedRequest, AccessTokenPayload } from "../modules/auth/auth.types.ts";
+import User from "../modules/auth/auth.model.ts";
 
 const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

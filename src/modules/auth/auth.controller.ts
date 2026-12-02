@@ -1,7 +1,7 @@
 
 import type { Request, Response, NextFunction } from "express";
-import { registerUser, loginUser, getCurrentUser } from "./auth.service.js";
-import type { AuthenticatedRequest } from "./auth.types.js";
+import { registerUser, loginUser, getCurrentUser } from "./auth.service.ts";
+import type { AuthenticatedRequest } from "./auth.types.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
