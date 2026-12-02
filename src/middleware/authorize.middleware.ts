@@ -1,15 +1,17 @@
-import type { Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest, UserRole } from "../modules/auth/auth.types.js";
 
 const authorize = (...allowedRoles: UserRole[]) => {
-    return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    return (req: Request, res: Response, next: NextFunction): void => {
         try {
-            if (!req.user) {
+            const authenticatedReq = req as AuthenticatedRequest;
+
+            if (!authenticatedReq.user) {
                 res.status(401).json({ success: false, message: "Authentication required" });
                 return;
             }
 
-            if (!allowedRoles.includes(req.user.role)) {
+            if (!allowedRoles.includes(authenticatedReq.user.role)) {
                 res.status(403).json({ success: false, message: "You are not authorized to access this resource" });
                 return;
             }
