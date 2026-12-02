@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { registerUser } from "../auth/auth.service.ts";
+import { createAdminUser } from "../auth/auth.service.ts";
 import type { CreateAdminInput } from "./admins.validation.ts";
 
 export const createAdmin = async (
@@ -8,15 +8,8 @@ export const createAdmin = async (
     next: NextFunction
 ): Promise<void> => {
     try {
-        const input = req.body as CreateAdminInput;
-        const result = await registerUser(
-            {
-                name: input.name,
-                email: input.email,
-                password: input.password,
-                role: "admin",
-            }
-        );
+        const input: CreateAdminInput = req.body;
+        const result = await createAdminUser(input);
 
         if (!result.success) {
             res.status(result.statusCode).json({

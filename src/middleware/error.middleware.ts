@@ -1,14 +1,34 @@
 
-import type { Request, Response, NextFunction } from "express";
+import type { ErrorRequestHandler } from "express";
 import { NODE_ENV } from "../shared/constants/index.ts";
 
-export const errorHandler = (error: Error & { statusCode?: number }, req: Request, res: Response, next: NextFunction): void => {
-    const statusCode = error.statusCode || 500;
+export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+    if (res.headersSent) {
+        next(error);
+        return;
+    }
+
+    console.error("Request failed:", error);
+
+    const requestedStatusCode =
+        typeof error === "object" &&
+        error !== null &&
+        "statusCode" in error &&
+        typeof error.statusCode === "number"
+            ? error.statusCode
+            : undefined;
+    const statusCode =
+        requestedStatusCode && requestedStatusCode >= 400 && requestedStatusCode < 600
+            ? requestedStatusCode
+            : 500;
+    const errorMessage = error instanceof Error ? error.message : "Internal server error";
 
     res.status(statusCode).json({
-        success: false, message: statusCode === 500 ? "Internal server error" : error.message, ...(NODE_ENV === "development" && {
-            error: error.message,
-            stack: error.stack,
+        success: false,
+        message: statusCode >= 500 ? "Internal server error" : errorMessage,
+        ...(NODE_ENV === "development" && {
+            error: errorMessage,
+            ...(error instanceof Error && { stack: error.stack }),
         }),
     });
 };

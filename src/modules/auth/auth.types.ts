@@ -1,7 +1,8 @@
 
 import type { Request } from "express";
+import type { USER_ROLES } from "../../shared/constants/index.ts";
 
-export type UserRole = "super-admin" | "admin" | "recruiter" | "candidate";
+export type UserRole = (typeof USER_ROLES)[number];
 
 export interface AccessTokenPayload {
     id: string;

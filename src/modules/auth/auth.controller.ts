@@ -2,10 +2,12 @@
 import type { Request, Response, NextFunction } from "express";
 import { registerUser, loginUser, getCurrentUser } from "./auth.service.ts";
 import type { AuthenticatedRequest } from "./auth.types.ts";
+import type { LoginInput, RegisterInput } from "./auth.validation.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-        const result = await registerUser(req.body);
+        const input: RegisterInput = req.body;
+        const result = await registerUser(input);
 
         if (!result.success) {
             res.status(result.statusCode).json({
@@ -34,7 +36,8 @@ export const login = async (
     next: NextFunction
 ): Promise<void> => {
     try {
-        const result = await loginUser(req.body);
+        const input: LoginInput = req.body;
+        const result = await loginUser(input);
 
         if (!result.success) {
             res.status(result.statusCode).json({

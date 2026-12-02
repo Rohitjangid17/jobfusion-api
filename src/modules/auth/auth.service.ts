@@ -44,12 +44,9 @@ const generateAccessToken = (
     });
 };
 
-export const registerUser = async (
-    input: RegisterInput,
-    companyId: string | null = null
-) => {
+const createUser = async (input: RegisterInput, role: UserRole) => {
     try {
-        const { name, email, password, role } = input;
+        const { name, email, password } = input;
 
         if (await User.exists({ email })) {
             return {
@@ -59,20 +56,11 @@ export const registerUser = async (
             };
         }
 
-        if ((role === "candidate" || role === "super-admin") && companyId) {
-            return {
-                success: false as const,
-                statusCode: 400,
-                message: "Invalid company assignment",
-            };
-        }
-
         const user = await User.create({
             name,
             email,
             password: await bcrypt.hash(password, 12),
             role,
-            company_id: companyId,
         });
 
         const userData = getUserResponse(user);
@@ -80,7 +68,11 @@ export const registerUser = async (
         return {
             success: true as const,
             user: userData,
-            accessToken: generateAccessToken(userData),
+            accessToken: generateAccessToken({
+                id: userData.id,
+                role: userData.role,
+                company_id: userData.company_id,
+            }),
         };
     } catch (error) {
         if (
@@ -99,6 +91,12 @@ export const registerUser = async (
         throw error;
     }
 };
+
+export const registerUser = (input: RegisterInput) =>
+    createUser(input, "candidate");
+
+export const createAdminUser = (input: RegisterInput) =>
+    createUser(input, "admin");
 
 export const loginUser = async (input: LoginInput) => {
     const { email, password } = input;
@@ -136,7 +134,11 @@ export const loginUser = async (input: LoginInput) => {
     return {
         success: true as const,
         user: userData,
-        accessToken: generateAccessToken(userData),
+        accessToken: generateAccessToken({
+            id: userData.id,
+            role: userData.role,
+            company_id: userData.company_id,
+        }),
     };
 };
 

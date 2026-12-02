@@ -1,40 +1,37 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken"
 import { JWT_SECRET } from "../shared/constants/index.ts";
-import type { AuthenticatedRequest, AccessTokenPayload } from "../modules/auth/auth.types.ts";
+import type { AuthenticatedRequest } from "../modules/auth/auth.types.ts";
 import User from "../modules/auth/auth.model.ts";
 
 const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         if (!JWT_SECRET) {
             res.status(500).json({ success: false, message: "JWT_SECRET is not configured" });
-            // throw new Error("JWT_SECRET is not configured");
+            return;
         }
 
-        const authHeader = req.headers.authorization;
+        const authHeader = req.get("authorization");
 
-        if (!authHeader?.startsWith("Bearer ")) {
+        const [scheme, token] = authHeader?.trim().split(/\s+/, 2) ?? [];
+        if (scheme?.toLowerCase() !== "bearer" || !token) {
             res.status(401).json({ success: false, message: "Authentication token is required" });
             return;
         }
 
-        const token = authHeader.split(" ")[1];
+        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
 
-        if (!token) {
+        if (
+            typeof decoded !== "object" ||
+            decoded === null ||
+            typeof decoded.id !== "string" ||
+            !decoded.id
+        ) {
             res.status(401).json({ success: false, message: "Invalid authentication token" });
             return;
         }
 
-        const decoded = jwt.verify(token, JWT_SECRET);
-
-        if (typeof decoded === "string" || typeof decoded.id !== "string" || !decoded.id) {
-            res.status(401).json({ success: false, message: "Invalid authentication token" });
-            return;
-        }
-
-        const payload = decoded as jwt.JwtPayload & AccessTokenPayload;
-
-        const user = await User.findById(payload.id).select("name email role company_id is_active");
+        const user = await User.findById(decoded.id).select("name email role company_id is_active");
 
         if (!user || !user.is_active) {
             res.status(401).json({ success: false, message: "User not found or account is inactive" });
