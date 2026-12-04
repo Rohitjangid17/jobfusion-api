@@ -1,0 +1,350 @@
+import mongoose from "mongoose";
+import Company from "../companies/companies.model.ts";
+import User from "../auth/auth.model.ts";
+import Job from "./jobs.model.ts";
+import type { CreateJobInput, JobActor, JobFilter, JobResponse, UpdateJobInput } from "./jobs.types.ts";
+
+export const createNewJob = async (input: CreateJobInput, actor: JobActor) => {
+    let recruiterId: string;
+    let companyId: string;
+
+    if (actor.role === "admin") {
+        if (!input.recruiter_id) {
+            return {
+                success: false as const,
+                statusCode: 400,
+                message: "recruiter_id is required when an admin creates a job",
+            };
+        }
+
+        recruiterId = input.recruiter_id;
+        const recruiter = await User.findOne({ _id: recruiterId, role: "recruiter", is_active: true });
+
+        if (!recruiter?.company_id) {
+            return {
+                success: false as const,
+                statusCode: 404,
+                message: "Active recruiter with a company assignment not found",
+            };
+        }
+
+        companyId = recruiter.company_id.toString();
+    } else {
+        if (input.recruiter_id !== undefined) {
+            return {
+                success: false as const,
+                statusCode: 400,
+                message: "Recruiters cannot assign jobs to another recruiter",
+            };
+        }
+
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 403,
+                message: "Recruiter is not assigned to a company",
+            };
+        }
+
+        recruiterId = actor.id;
+        companyId = actor.company_id;
+    }
+
+    const company = await Company.findOne({ _id: companyId, is_active: true });
+
+    if (!company) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Active company not found",
+        };
+    }
+
+    const job = await Job.create({
+        title: input.title,
+        description: input.description,
+        location: input.location,
+        employment_type: input.employment_type,
+        ...(input.salary_min === undefined ? {} : { salary_min: input.salary_min }),
+        ...(input.salary_max === undefined ? {} : { salary_max: input.salary_max }),
+        skills: input.skills,
+        status: input.status,
+        company_id: company._id,
+        recruiter_id: new mongoose.Types.ObjectId(recruiterId),
+    });
+
+    return {
+        success: true as const,
+        job: {
+            id: job._id.toString(),
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employment_type: job.employment_type,
+            salary_min: job.salary_min ?? null,
+            salary_max: job.salary_max ?? null,
+            skills: job.skills,
+            status: job.status,
+            company_id: job.company_id.toString(),
+            recruiter_id: job.recruiter_id.toString(),
+        },
+    };
+};
+
+export const getJobList = async (actor: JobActor) => {
+    const filter: JobFilter = {};
+
+    if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 403,
+                message: "Recruiter is not assigned to a company",
+            };
+        }
+        filter.company_id = actor.company_id;
+    } else if (actor.role === "candidate") {
+        filter.status = "open";
+        const activeCompanies = await Company.find({ is_active: true }).select("_id");
+        filter.company_id = { $in: activeCompanies.map((company) => company._id) };
+    }
+
+    const [jobs, total] = await Promise.all([Job.find(filter).sort({ createdAt: -1, _id: -1 }), Job.countDocuments(filter)]);
+
+    return {
+        success: true as const,
+        jobs: jobs.map((job): JobResponse => ({
+            id: job._id.toString(),
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employment_type: job.employment_type,
+            salary_min: job.salary_min ?? null,
+            salary_max: job.salary_max ?? null,
+            skills: job.skills,
+            status: job.status,
+            company_id: job.company_id.toString(),
+            recruiter_id: job.recruiter_id.toString(),
+        })),
+        total,
+    };
+};
+
+export const getSingleJobById = async (job_id: string, actor: JobActor) => {
+    if (!mongoose.isValidObjectId(job_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    const filter: JobFilter = { _id: job_id };
+
+    if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 403,
+                message: "Recruiter is not assigned to a company",
+            };
+        }
+        filter.company_id = actor.company_id;
+    } else if (actor.role === "candidate") {
+        filter.status = "open";
+    }
+
+    const job = await Job.findOne(filter);
+
+    if (!job) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    if (actor.role === "candidate") {
+        const company = await Company.findOne({ _id: job.company_id, is_active: true });
+
+        if (!company) {
+            return {
+                success: false as const,
+                statusCode: 404,
+                message: "Job not found",
+            };
+        }
+    }
+
+    return {
+        success: true as const,
+        job: {
+            id: job._id.toString(),
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employment_type: job.employment_type,
+            salary_min: job.salary_min ?? null,
+            salary_max: job.salary_max ?? null,
+            skills: job.skills,
+            status: job.status,
+            company_id: job.company_id.toString(),
+            recruiter_id: job.recruiter_id.toString(),
+        },
+    };
+};
+
+export const updateJob = async (job_id: string, input: UpdateJobInput, actor: JobActor) => {
+    if (!mongoose.isValidObjectId(job_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    if (actor.role === "recruiter" && input.recruiter_id !== undefined) {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "Recruiters cannot reassign jobs to another recruiter",
+        };
+    }
+
+    const filter: JobFilter = { _id: job_id };
+
+    if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 403,
+                message: "Recruiter is not assigned to a company",
+            };
+        }
+        filter.company_id = actor.company_id;
+    }
+
+    const job = await Job.findOne(filter);
+
+    if (!job) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    const salaryMin = input.salary_min ?? job.salary_min ?? undefined;
+    const salaryMax = input.salary_max ?? job.salary_max ?? undefined;
+
+    if (salaryMin !== undefined && salaryMax !== undefined && salaryMin > salaryMax) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "Minimum salary cannot exceed maximum salary",
+        };
+    }
+
+    if (input.recruiter_id !== undefined) {
+        const recruiter = await User.findOne({ _id: input.recruiter_id, role: "recruiter", is_active: true });
+
+        if (!recruiter?.company_id) {
+            return {
+                success: false as const,
+                statusCode: 404,
+                message: "Active recruiter with a company assignment not found",
+            };
+        }
+
+        const company = await Company.findOne({ _id: recruiter.company_id, is_active: true });
+
+        if (!company) {
+            return {
+                success: false as const,
+                statusCode: 404,
+                message: "Active company not found",
+            };
+        }
+
+        job.recruiter_id = recruiter._id;
+        job.company_id = recruiter.company_id;
+    }
+
+    if (input.title !== undefined) job.title = input.title;
+    if (input.description !== undefined) job.description = input.description;
+    if (input.location !== undefined) job.location = input.location;
+    if (input.employment_type !== undefined) job.employment_type = input.employment_type;
+    if (input.salary_min !== undefined) job.salary_min = input.salary_min;
+    if (input.salary_max !== undefined) job.salary_max = input.salary_max;
+    if (input.skills !== undefined) job.skills = input.skills;
+    if (input.status !== undefined) job.status = input.status;
+
+    await job.save();
+
+    return {
+        success: true as const,
+        job: {
+            id: job._id.toString(),
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employment_type: job.employment_type,
+            salary_min: job.salary_min ?? null,
+            salary_max: job.salary_max ?? null,
+            skills: job.skills,
+            status: job.status,
+            company_id: job.company_id.toString(),
+            recruiter_id: job.recruiter_id.toString(),
+        },
+    };
+};
+
+export const closeJob = async (job_id: string, actor: JobActor) => {
+    if (!mongoose.isValidObjectId(job_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    const filter: JobFilter = { _id: job_id };
+
+    if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 403,
+                message: "Recruiter is not assigned to a company",
+            };
+        }
+        filter.company_id = actor.company_id;
+    }
+
+    const job = await Job.findOneAndUpdate(filter, { $set: { status: "closed" } }, { new: true, runValidators: true });
+
+    if (!job) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        job: {
+            id: job._id.toString(),
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employment_type: job.employment_type,
+            salary_min: job.salary_min ?? null,
+            salary_max: job.salary_max ?? null,
+            skills: job.skills,
+            status: job.status,
+            company_id: job.company_id.toString(),
+            recruiter_id: job.recruiter_id.toString(),
+        },
+    };
+};
