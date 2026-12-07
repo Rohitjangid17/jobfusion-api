@@ -2,13 +2,7 @@ import mongoose from "mongoose";
 import User from "../auth/auth.model.ts";
 import Application from "../applications/applications.model.ts";
 import Job from "../jobs/jobs.model.ts";
-import type {
-    CandidateActor,
-    CandidateResponse,
-    UpdateCandidateProfileInput,
-} from "./candidates.types.ts";
-
-type CandidateFilter = NonNullable<Parameters<typeof User.find>[0]>;
+import type { CandidateActor, CandidateFilter, CandidateResponse, UpdateCandidateProfileInput } from "./candidates.types.ts";
 
 export const getCandidateList = async (actor: CandidateActor) => {
     const filter: CandidateFilter = { role: "candidate" };
@@ -23,16 +17,11 @@ export const getCandidateList = async (actor: CandidateActor) => {
         }
 
         const jobs = await Job.find({ company_id: actor.company_id }).select("_id");
-        const candidateIds = await Application.distinct("candidate_id", {
-            job_id: { $in: jobs.map((job) => job._id) },
-        });
+        const candidateIds = await Application.distinct("candidate_id", { job_id: { $in: jobs.map((job) => job._id) }, });
         filter._id = { $in: candidateIds };
     }
 
-    const [candidates, total] = await Promise.all([
-        User.find(filter).sort({ createdAt: -1, _id: -1 }),
-        User.countDocuments(filter),
-    ]);
+    const [candidates, total] = await Promise.all([User.find(filter).sort({ createdAt: -1, _id: -1 }), User.countDocuments(filter)]);
 
     return {
         success: true as const,
@@ -50,11 +39,8 @@ export const getCandidateList = async (actor: CandidateActor) => {
     };
 };
 
-export const getCandidateById = async (
-    candidateId: string,
-    actor: CandidateActor
-) => {
-    if (!mongoose.isValidObjectId(candidateId)) {
+export const getSingleCandidateById = async (candidate_id: string, actor: CandidateActor) => {
+    if (!mongoose.isValidObjectId(candidate_id)) {
         return {
             success: false as const,
             statusCode: 404,
@@ -72,10 +58,7 @@ export const getCandidateById = async (
         }
 
         const jobs = await Job.find({ company_id: actor.company_id }).select("_id");
-        const application = await Application.exists({
-            candidate_id: candidateId,
-            job_id: { $in: jobs.map((job) => job._id) },
-        });
+        const application = await Application.exists({ candidate_id: candidate_id, job_id: { $in: jobs.map((job) => job._id) } });
 
         if (!application) {
             return {
@@ -86,10 +69,7 @@ export const getCandidateById = async (
         }
     }
 
-    const candidate = await User.findOne({
-        _id: candidateId,
-        role: "candidate",
-    });
+    const candidate = await User.findOne({ _id: candidate_id, role: "candidate" });
 
     if (!candidate) {
         return {
@@ -114,8 +94,8 @@ export const getCandidateById = async (
     };
 };
 
-export const getMyCandidateProfile = async (candidateId: string) => {
-    if (!mongoose.isValidObjectId(candidateId)) {
+export const getCandidateProfileById = async (candidate_id: string) => {
+    if (!mongoose.isValidObjectId(candidate_id)) {
         return {
             success: false as const,
             statusCode: 404,
@@ -123,11 +103,7 @@ export const getMyCandidateProfile = async (candidateId: string) => {
         };
     }
 
-    const candidate = await User.findOne({
-        _id: candidateId,
-        role: "candidate",
-        is_active: true,
-    });
+    const candidate = await User.findOne({ _id: candidate_id, role: "candidate", is_active: true });
 
     if (!candidate) {
         return {
@@ -152,11 +128,8 @@ export const getMyCandidateProfile = async (candidateId: string) => {
     };
 };
 
-export const updateMyCandidateProfile = async (
-    candidateId: string,
-    input: UpdateCandidateProfileInput
-) => {
-    if (!mongoose.isValidObjectId(candidateId)) {
+export const updateCandidateProfileById = async (candidate_id: string, input: UpdateCandidateProfileInput) => {
+    if (!mongoose.isValidObjectId(candidate_id)) {
         return {
             success: false as const,
             statusCode: 404,
@@ -164,11 +137,7 @@ export const updateMyCandidateProfile = async (
         };
     }
 
-    const candidate = await User.findOne({
-        _id: candidateId,
-        role: "candidate",
-        is_active: true,
-    });
+    const candidate = await User.findOne({ _id: candidate_id, role: "candidate", is_active: true });
 
     if (!candidate) {
         return {
@@ -210,11 +179,7 @@ export const deactivateCandidate = async (candidateId: string) => {
         };
     }
 
-    const candidate = await User.findOneAndUpdate(
-        { _id: candidateId, role: "candidate" },
-        { $set: { is_active: false } },
-        { new: true, runValidators: true }
-    );
+    const candidate = await User.findOneAndUpdate({ _id: candidateId, role: "candidate" }, { $set: { is_active: false } }, { new: true, runValidators: true });
 
     if (!candidate) {
         return {
