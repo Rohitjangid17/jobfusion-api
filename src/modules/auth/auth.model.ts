@@ -34,6 +34,25 @@ const userSchema = new Schema(
             ref: "Company",
             default: null,
         },
+        phone: {
+            type: String,
+            trim: true,
+            maxlength: 30,
+        },
+        location: {
+            type: String,
+            trim: true,
+            maxlength: 150,
+        },
+        resume_url: {
+            type: String,
+            trim: true,
+            maxlength: 2048,
+        },
+        skills: {
+            type: [String],
+            default: [],
+        },
         is_active: {
             type: Boolean,
             default: true,

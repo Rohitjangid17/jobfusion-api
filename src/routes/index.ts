@@ -5,6 +5,7 @@ import adminRoutes from "../modules/admins/admins.routes.ts";
 import companyRoutes from "../modules/companies/companies.routes.ts";
 import recruiterRoutes from "../modules/recruiters/recruiters.routes.ts";
 import jobRoutes from "../modules/jobs/jobs.routes.ts";
+import candidateRoutes from "../modules/candidates/candidates.routes.ts";
 
 export const apiRoutes = Router();
 
@@ -13,3 +14,4 @@ apiRoutes.use("/admins", adminRoutes);
 apiRoutes.use("/companies", companyRoutes);
 apiRoutes.use("/recruiters", recruiterRoutes);
 apiRoutes.use("/jobs", jobRoutes);
+apiRoutes.use("/candidates", candidateRoutes);

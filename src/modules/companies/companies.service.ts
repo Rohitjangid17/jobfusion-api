@@ -3,7 +3,14 @@ import Company from "./companies.model.ts";
 import type { CompanyResponse, CreateCompanyInput, UpdateCompanyInput } from "./companies.types.ts";
 
 export const addNewCompany = async (input: CreateCompanyInput) => {
-    const companyData = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+    const companyData = {
+        name: input.name,
+        ...(input.email === undefined ? {} : { email: input.email }),
+        ...(input.website === undefined ? {} : { website: input.website }),
+        ...(input.phone === undefined ? {} : { phone: input.phone }),
+        ...(input.industry === undefined ? {} : { industry: input.industry }),
+        ...(input.address === undefined ? {} : { address: input.address }),
+    };
     const company = await Company.create(companyData);
 
     return {
