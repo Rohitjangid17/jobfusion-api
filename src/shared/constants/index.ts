@@ -11,5 +11,6 @@ export const JOB_STATUSES = ["draft", "open", "closed"] as const;
 export const APPLICATION_STATUSES = ["submitted", "reviewing", "shortlisted", "rejected", "hired", "withdrawn",] as const;
 export const INTERVIEW_STATUSES = ["scheduled", "completed", "cancelled",] as const;
 export const INTERVIEW_RECOMMENDATIONS = ["proceed", "next_round", "reject",] as const;
-export const OFFER_STATUSES = [ "sent", "accepted", "declined", "withdrawn", ] as const;
+export const OFFER_STATUSES = ["sent", "accepted", "declined", "withdrawn",] as const;
 export const ONBOARDING_STATUSES = ["in_progress", "completed"] as const;
+export const NOTIFICATION_RESOURCE_TYPES = ["application", "interview", "offer", "onboarding",] as const;

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Company from "../companies/companies.model.ts";
 import Job from "../jobs/jobs.model.ts";
+import Notification from "../notifications/notifications.model.ts";
 import Application from "./applications.model.ts";
 import type { ApplicationActor, ApplicationFilter, CreateApplicationInput, UpdateApplicationStatusInput } from "./applications.types.ts";
 
@@ -30,6 +31,15 @@ export const createNewApplication = async (candidate_id: string, input: CreateAp
         job_id: job._id,
         ...(input.cover_letter === undefined ? {} : { cover_letter: input.cover_letter }),
         status: "submitted"
+    });
+
+    await Notification.create({
+        recipient_id: job.recruiter_id,
+        title: "New job application",
+        message: "A candidate has applied to one of your jobs.",
+        resource_type: "application",
+        resource_id: application._id,
+        read_at: null,
     });
 
     return {
@@ -113,6 +123,15 @@ export const getSingleApplicationById = async (application_id: string, actor: Ap
             message: "Application not found"
         };
     }
+
+    await Notification.create({
+        recipient_id: application.candidate_id,
+        title: "Application status updated",
+        message: `Your application status is now ${application.status}.`,
+        resource_type: "application",
+        resource_id: application._id,
+        read_at: null,
+    });
 
     return {
         success: true as const,
