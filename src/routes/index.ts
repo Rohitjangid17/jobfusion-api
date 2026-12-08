@@ -12,6 +12,7 @@ import onboardingRoutes from "../modules/onboarding/onboarding.routes.ts";
 import notificationRoutes from "../modules/notifications/notifications.routes.ts";
 import reportRoutes from "../modules/reports/reports.routes.ts";
 import savedJobRoutes from "../modules/saved-jobs/saved-jobs.routes.ts";
+import jobAlertRoutes from "../modules/job-alerts/job-alerts.routes.ts";
 
 export const apiRoutes = Router();
 
@@ -28,3 +29,4 @@ apiRoutes.use("/onboarding", onboardingRoutes);
 apiRoutes.use("/notifications", notificationRoutes);
 apiRoutes.use("/reports", reportRoutes);
 apiRoutes.use("/saved-jobs", savedJobRoutes);
+apiRoutes.use("/job-alerts", jobAlertRoutes);

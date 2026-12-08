@@ -3,6 +3,7 @@ import Company from "../companies/companies.model.ts";
 import User from "../auth/auth.model.ts";
 import Job from "./jobs.model.ts";
 import type { CreateJobInput, JobActor, JobFilter, JobResponse, UpdateJobInput } from "./jobs.types.ts";
+import { notifyMatchingJobAlerts } from "../job-alerts/job-alerts.service.ts";
 
 export const createNewJob = async (input: CreateJobInput, actor: JobActor) => {
     let recruiterId: string;
@@ -72,6 +73,10 @@ export const createNewJob = async (input: CreateJobInput, actor: JobActor) => {
         company_id: company._id,
         recruiter_id: new mongoose.Types.ObjectId(recruiterId),
     });
+
+    if (job.status === "open") {
+        await notifyMatchingJobAlerts(job);
+    }
 
     return {
         success: true as const,
@@ -234,6 +239,7 @@ export const updateJob = async (job_id: string, input: UpdateJobInput, actor: Jo
         };
     }
 
+    const wasOpen = job.status === "open";
     const salaryMin = input.salary_min ?? job.salary_min ?? undefined;
     const salaryMax = input.salary_max ?? job.salary_max ?? undefined;
 
@@ -280,6 +286,10 @@ export const updateJob = async (job_id: string, input: UpdateJobInput, actor: Jo
     if (input.status !== undefined) job.status = input.status;
 
     await job.save();
+
+    if (!wasOpen && job.status === "open") {
+        await notifyMatchingJobAlerts(job);
+    }
 
     return {
         success: true as const,
