@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Company from "../companies/companies.model.ts";
 import User from "../auth/auth.model.ts";
 import Job from "./jobs.model.ts";
-import type { CreateJobInput, JobActor, JobFilter, JobResponse, UpdateJobInput } from "./jobs.types.ts";
+import type { CreateJobInput, JobActor, JobFilter, JobListQuery, JobResponse, UpdateJobInput } from "./jobs.types.ts";
 import { notifyMatchingJobAlerts } from "../job-alerts/job-alerts.service.ts";
 
 export const createNewJob = async (input: CreateJobInput, actor: JobActor) => {
@@ -96,7 +96,7 @@ export const createNewJob = async (input: CreateJobInput, actor: JobActor) => {
     };
 };
 
-export const getJobList = async (actor: JobActor) => {
+export const getJobList = async (actor: JobActor, query: JobListQuery) => {
     const filter: JobFilter = {};
 
     if (actor.role === "recruiter") {
@@ -114,7 +114,20 @@ export const getJobList = async (actor: JobActor) => {
         filter.company_id = { $in: activeCompanies.map((company) => company._id) };
     }
 
-    const [jobs, total] = await Promise.all([Job.find(filter).sort({ createdAt: -1, _id: -1 }), Job.countDocuments(filter)]);
+    if (query.keyword) {
+        const keywordPattern = new RegExp(query.keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+        filter.$or = [{ title: keywordPattern }, { description: keywordPattern }, { skills: keywordPattern }];
+    }
+
+    if (query.location) {
+        filter.location = new RegExp(query.location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    }
+    if (query.employment_type) filter.employment_type = query.employment_type;
+    if (query.salary_min !== undefined) filter.salary_max = { $gte: query.salary_min };
+    if (query.salary_max !== undefined) filter.salary_min = { $lte: query.salary_max };
+
+    const skip = (query.page - 1) * query.limit;
+const [jobs, total] = await Promise.all([ Job.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(query.limit), Job.countDocuments(filter) ]);
 
     return {
         success: true as const,
@@ -132,6 +145,8 @@ export const getJobList = async (actor: JobActor) => {
             recruiter_id: job.recruiter_id.toString(),
         })),
         total,
+        page: query.page,
+        limit: query.limit,
     };
 };
 

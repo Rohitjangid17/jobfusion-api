@@ -13,6 +13,24 @@ const jobFields = {
     status: z.enum(JOB_STATUSES).default("draft"),
 };
 
+const nonNegativeNumberQuery = z.string().trim().max(15).regex(/^\d+(\.\d+)?$/, "Must be a non-negative number")
+    .transform(Number).pipe(z.number().finite().min(0));
+const positiveIntegerQuery = (max: number) => z.string().regex(/^\d+$/, "Must be a positive integer")
+    .transform(Number).pipe(z.number().int().min(1).max(max));
+
+export const jobListQuerySchema = z.object({
+    keyword: z.string().trim().min(1).max(100).optional(),
+    location: z.string().trim().min(1).max(150).optional(),
+    employment_type: z.enum(EMPLOYMENT_TYPES).optional(),
+    salary_min: nonNegativeNumberQuery.optional(),
+    salary_max: nonNegativeNumberQuery.optional(),
+    page: positiveIntegerQuery(100000).default(1),
+    limit: positiveIntegerQuery(100).default(10),
+}).strict().refine((input) => isRangeValid(input.salary_min, input.salary_max), {
+    message: "Minimum salary cannot exceed maximum salary",
+    path: ["salary_min"],
+});
+
 export const createJobSchema = z.object({
     ...jobFields,
     recruiter_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid recruiter ID").optional(),

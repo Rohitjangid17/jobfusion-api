@@ -2,6 +2,8 @@ import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.types.ts";
 import type { CreateJobInput, UpdateJobInput } from "./jobs.types.ts";
 import { closeJob, createNewJob, getSingleJobById, getJobList, updateJob } from "./jobs.service.ts";
+import { jobListQuerySchema } from "./jobs.validation.ts";
+import { sendValidationError } from "../../middleware/validate-request.middleware.ts";
 
 export const createJob = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -23,14 +25,31 @@ export const createJob = async (req: Request, res: Response, next: NextFunction)
 export const getJobs = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const actor = (req as AuthenticatedRequest).user;
-        const result = await getJobList(actor);
+        const query = jobListQuerySchema.safeParse(req.query);
+
+        if (!query.success) {
+            sendValidationError(res, query.error);
+            return;
+        }
+
+        const result = await getJobList(actor, query.data);
 
         if (!result.success) {
             res.status(result.statusCode).json({ success: false, message: result.message });
             return;
         }
 
-        res.status(200).json({ success: true, message: "Jobs fetched successfully", data: { jobs: result.jobs, total: result.total } });
+        res.status(200).json({
+            success: true,
+            message: "Jobs fetched successfully",
+            data: {
+                jobs: result.jobs,
+                total: result.total,
+                page: result.page,
+                limit: result.limit,
+                total_pages: Math.ceil(result.total / result.limit),
+            },
+        });
     } catch (error) {
         next(error);
     }
