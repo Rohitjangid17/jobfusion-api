@@ -1,39 +1,10 @@
-import mongoose, { type HydratedDocument } from "mongoose";
+import mongoose from "mongoose";
 import Application from "../applications/applications.model.ts";
 import Company from "../companies/companies.model.ts";
 import Job from "../jobs/jobs.model.ts";
 import { createNotification } from "../notifications/notifications.service.ts";
 import Offer from "./offers.model.ts";
-import type { OfferDocument } from "./offers.model.ts";
 import type { CreateOfferInput, OfferActor, OfferDecisionInput, OfferFilter, OfferResponse } from "./offers.types.ts";
-
-const toOfferResponse = (offer: HydratedDocument<OfferDocument>): OfferResponse => ({
-    id: offer._id.toString(),
-    application_id: offer.application_id.toString(),
-    candidate_id: offer.candidate_id.toString(),
-    company_id: offer.company_id.toString(),
-    salary: offer.salary,
-    currency: offer.currency,
-    expires_at: offer.expires_at ?? null,
-    message: offer.message ?? null,
-    status: offer.status,
-    responded_at: offer.responded_at ?? null,
-});
-
-const getAccessibleOffer = async (offer_id: string, actor: OfferActor) => {
-    const filter: OfferFilter = { _id: offer_id };
-
-    if (actor.role === "candidate") {
-        filter.candidate_id = actor.id;
-    } else if (actor.role === "recruiter") {
-        if (!actor.company_id) {
-            return null;
-        }
-        filter.company_id = actor.company_id;
-    }
-
-    return Offer.findOne(filter);
-};
 
 export const createNewOffer = async (input: CreateOfferInput, actor: OfferActor) => {
     if (!mongoose.isValidObjectId(input.application_id)) {
@@ -108,7 +79,21 @@ export const createNewOffer = async (input: CreateOfferInput, actor: OfferActor)
         resource_id: offer._id
     });
 
-    return { success: true as const, offer: toOfferResponse(offer) };
+    return {
+        success: true as const,
+        offer: {
+            id: offer._id.toString(),
+            application_id: offer.application_id.toString(),
+            candidate_id: offer.candidate_id.toString(),
+            company_id: offer.company_id.toString(),
+            salary: offer.salary,
+            currency: offer.currency,
+            expires_at: offer.expires_at ?? null,
+            message: offer.message ?? null,
+            status: offer.status,
+            responded_at: offer.responded_at ?? null,
+        },
+    };
 };
 
 export const getOfferList = async (actor: OfferActor) => {
@@ -131,7 +116,18 @@ export const getOfferList = async (actor: OfferActor) => {
 
     return {
         success: true as const,
-        offers: offers.map(toOfferResponse),
+        offers: offers.map((offer): OfferResponse => ({
+            id: offer._id.toString(),
+            application_id: offer.application_id.toString(),
+            candidate_id: offer.candidate_id.toString(),
+            company_id: offer.company_id.toString(),
+            salary: offer.salary,
+            currency: offer.currency,
+            expires_at: offer.expires_at ?? null,
+            message: offer.message ?? null,
+            status: offer.status,
+            responded_at: offer.responded_at ?? null,
+        })),
         total: offers.length
     };
 };
@@ -145,7 +141,21 @@ export const getSingleOfferById = async (offer_id: string, actor: OfferActor) =>
         };
     }
 
-    const offer = await getAccessibleOffer(offer_id, actor);
+    const filter: OfferFilter = { _id: offer_id };
+    if (actor.role === "candidate") {
+        filter.candidate_id = actor.id;
+    } else if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 404,
+                message: "Offer not found"
+            };
+        }
+        filter.company_id = actor.company_id;
+    }
+
+    const offer = await Offer.findOne(filter);
     if (!offer) {
         return {
             success: false as const,
@@ -154,7 +164,21 @@ export const getSingleOfferById = async (offer_id: string, actor: OfferActor) =>
         };
     }
 
-    return { success: true as const, offer: toOfferResponse(offer) };
+    return {
+        success: true as const,
+        offer: {
+            id: offer._id.toString(),
+            application_id: offer.application_id.toString(),
+            candidate_id: offer.candidate_id.toString(),
+            company_id: offer.company_id.toString(),
+            salary: offer.salary,
+            currency: offer.currency,
+            expires_at: offer.expires_at ?? null,
+            message: offer.message ?? null,
+            status: offer.status,
+            responded_at: offer.responded_at ?? null,
+        },
+    };
 };
 
 export const decideOfferById = async (offer_id: string, input: OfferDecisionInput, candidateId: string) => {
@@ -162,7 +186,7 @@ export const decideOfferById = async (offer_id: string, input: OfferDecisionInpu
         return {
             success: false as const,
             statusCode: 404,
-            message: "Offer not found",
+            message: "Offer not found"
         };
     }
 
@@ -171,7 +195,7 @@ export const decideOfferById = async (offer_id: string, input: OfferDecisionInpu
         return {
             success: false as const,
             statusCode: 404,
-            message: "Offer not found",
+            message: "Offer not found"
         };
     }
 
@@ -179,7 +203,7 @@ export const decideOfferById = async (offer_id: string, input: OfferDecisionInpu
         return {
             success: false as const,
             statusCode: 409,
-            message: "Only sent offers can be accepted or declined",
+            message: "Only sent offers can be accepted or declined"
         };
     }
 
@@ -187,7 +211,7 @@ export const decideOfferById = async (offer_id: string, input: OfferDecisionInpu
         return {
             success: false as const,
             statusCode: 409,
-            message: "This offer has expired",
+            message: "This offer has expired"
         };
     }
 
@@ -209,10 +233,24 @@ export const decideOfferById = async (offer_id: string, input: OfferDecisionInpu
         title: "Candidate responded to an offer",
         message: `The candidate ${input.decision} the job offer.`,
         resource_type: "offer",
-        resource_id: offer._id,
+        resource_id: offer._id
     });
 
-    return { success: true as const, offer: toOfferResponse(offer) };
+    return {
+        success: true as const,
+        offer: {
+            id: offer._id.toString(),
+            application_id: offer.application_id.toString(),
+            candidate_id: offer.candidate_id.toString(),
+            company_id: offer.company_id.toString(),
+            salary: offer.salary,
+            currency: offer.currency,
+            expires_at: offer.expires_at ?? null,
+            message: offer.message ?? null,
+            status: offer.status,
+            responded_at: offer.responded_at ?? null
+        },
+    };
 };
 
 export const withdrawOfferById = async (offer_id: string, actor: OfferActor) => {
@@ -224,7 +262,21 @@ export const withdrawOfferById = async (offer_id: string, actor: OfferActor) => 
         };
     }
 
-    const offer = await getAccessibleOffer(offer_id, actor);
+    const filter: OfferFilter = { _id: offer_id };
+    if (actor.role === "candidate") {
+        filter.candidate_id = actor.id;
+    } else if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 404,
+                message: "Offer not found"
+            };
+        }
+        filter.company_id = actor.company_id;
+    }
+
+    const offer = await Offer.findOne(filter);
     if (!offer) {
         return {
             success: false as const,
@@ -252,5 +304,19 @@ export const withdrawOfferById = async (offer_id: string, actor: OfferActor) => 
         resource_id: offer._id
     });
 
-    return { success: true as const, offer: toOfferResponse(offer) };
+    return {
+        success: true as const,
+        offer: {
+            id: offer._id.toString(),
+            application_id: offer.application_id.toString(),
+            candidate_id: offer.candidate_id.toString(),
+            company_id: offer.company_id.toString(),
+            salary: offer.salary,
+            currency: offer.currency,
+            expires_at: offer.expires_at ?? null,
+            message: offer.message ?? null,
+            status: offer.status,
+            responded_at: offer.responded_at ?? null
+        },
+    };
 };
