@@ -1,17 +1,10 @@
 import { z } from "zod";
-import {
-    INTERVIEW_RECOMMENDATIONS,
-} from "./interviews.model.ts";
+import { INTERVIEW_RECOMMENDATIONS } from "../../shared/constants/index.ts";
 
-const scheduledAtSchema = z.string().datetime().refine(
-    (value) => new Date(value).getTime() > Date.now(),
-    "Interview must be scheduled for a future date"
-);
+const scheduledAtSchema = z.string().datetime().refine((value) => new Date(value).getTime() > Date.now(), "Interview must be scheduled for a future date");
 
 export const createInterviewSchema = z.object({
-    application_id: z
-        .string()
-        .regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid application ID"),
+    application_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid application ID"),
     scheduled_at: scheduledAtSchema,
     duration_minutes: z.number().int().min(15).max(240),
     meeting_url: z.string().trim().url().max(2048).optional(),
@@ -22,7 +15,7 @@ export const updateInterviewSchema = z.object({
     duration_minutes: z.number().int().min(15).max(240).optional(),
     meeting_url: z.string().trim().url().max(2048).optional(),
 }).strict().refine((input) => Object.keys(input).length > 0, {
-    message: "At least one field must be provided",
+    message: "At least one field must be provided"
 });
 
 export const submitInterviewFeedbackSchema = z.object({
