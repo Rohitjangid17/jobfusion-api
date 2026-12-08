@@ -12,3 +12,4 @@ export const APPLICATION_STATUSES = ["submitted", "reviewing", "shortlisted", "r
 export const INTERVIEW_STATUSES = ["scheduled", "completed", "cancelled",] as const;
 export const INTERVIEW_RECOMMENDATIONS = ["proceed", "next_round", "reject",] as const;
 export const OFFER_STATUSES = [ "sent", "accepted", "declined", "withdrawn", ] as const;
+export const ONBOARDING_STATUSES = ["in_progress", "completed"] as const;
