@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Offer from "../offers/offers.model.ts";
-import { createNotification } from "../notifications/notifications.service.ts";
+import Notification from "../notifications/notifications.model.ts";
 import Onboarding from "./onboarding.model.ts";
 import type { CreateOnboardingInput, OnboardingActor, OnboardingFilter, OnboardingResponse, UpdateOnboardingTaskInput } from "./onboarding.types.ts";
 
@@ -50,12 +50,13 @@ export const createNewOnboarding = async (input: CreateOnboardingInput, actor: O
         }))
     });
 
-    await createNotification({
+    await Notification.create({
         recipient_id: onboarding.candidate_id,
         title: "Onboarding checklist ready",
         message: "Your onboarding checklist is available.",
         resource_type: "onboarding",
-        resource_id: onboarding._id
+        resource_id: onboarding._id,
+        read_at: null,
     });
 
     return {
@@ -217,12 +218,13 @@ export const updateOnboardingTaskById = async (onboarding_id: string, task_id: s
         }
 
         if (offer.created_by.toString() !== actor.id) {
-            await createNotification({
+            await Notification.create({
                 recipient_id: offer.created_by,
                 title: "Onboarding task completed",
                 message: "The candidate completed an onboarding checklist task.",
                 resource_type: "onboarding",
-                resource_id: onboarding._id
+                resource_id: onboarding._id,
+                read_at: null,
             });
         }
     }
