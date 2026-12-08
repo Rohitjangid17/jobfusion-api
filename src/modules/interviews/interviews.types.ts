@@ -1,0 +1,31 @@
+import type { Types } from "mongoose";
+import type { z } from "zod";
+import type { AuthenticatedUser } from "../auth/auth.types.ts";
+import type { InterviewDocument } from "./interviews.model.ts";
+import type { createInterviewSchema, submitInterviewFeedbackSchema, updateInterviewSchema, } from "./interviews.validation.ts";
+
+export type InterviewActor = Pick<AuthenticatedUser, "id" | "role" | "company_id">;
+export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
+export type UpdateInterviewInput = z.infer<typeof updateInterviewSchema>;
+export type SubmitInterviewFeedbackInput = z.infer<typeof submitInterviewFeedbackSchema>;
+
+export interface InterviewFilter {
+    application_id?: | string | Types.ObjectId | { $in: Array<string | Types.ObjectId> };
+    status?: InterviewDocument["status"];
+}
+
+export interface InterviewResponse {
+    id: string;
+    application_id: string;
+    candidate_id: string;
+    scheduled_at: Date;
+    duration_minutes: number;
+    meeting_url: string | null;
+    status: InterviewDocument["status"];
+    feedback: {
+        rating: number | null;
+        comments: string | null;
+        recommendation: InterviewDocument["recommendation"] | null;
+        submitted_at: Date | null;
+    } | null;
+}
