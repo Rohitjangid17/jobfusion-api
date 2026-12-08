@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Application from "../applications/applications.model.ts";
 import Job from "../jobs/jobs.model.ts";
-import { createNotification } from "../notifications/notifications.service.ts";
+import Notification from "../notifications/notifications.model.ts";
 import Interview from "./interviews.model.ts";
 import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
 
@@ -85,12 +85,13 @@ export const createNewInterview = async (input: CreateInterviewInput, actor: Int
         status: "scheduled"
     });
 
-    await createNotification({
+    await Notification.create({
         recipient_id: application.candidate_id,
         title: "Interview scheduled",
         message: `Your interview is scheduled for ${interview.scheduled_at.toISOString()}.`,
         resource_type: "interview",
-        resource_id: interview._id
+        resource_id: interview._id,
+        read_at: null,
     });
 
     return {
@@ -256,12 +257,13 @@ export const updateInterviewById = async (interview_id: string, input: UpdateInt
 
     await result.interview.save();
 
-    await createNotification({
+    await Notification.create({
         recipient_id: result.application.candidate_id,
         title: "Interview updated",
         message: `Your interview has been rescheduled to ${result.interview.scheduled_at.toISOString()}.`,
         resource_type: "interview",
-        resource_id: result.interview._id
+        resource_id: result.interview._id,
+        read_at: null,
     });
 
     const { interview, application } = result;
@@ -316,12 +318,13 @@ export const cancelInterviewById = async (interview_id: string, actor: Interview
     result.interview.status = "cancelled";
     await result.interview.save();
 
-    await createNotification({
+    await Notification.create({
         recipient_id: result.application.candidate_id,
         title: "Interview cancelled",
         message: "Your scheduled interview has been cancelled.",
         resource_type: "interview",
-        resource_id: result.interview._id
+        resource_id: result.interview._id,
+        read_at: null,
     });
 
     const { interview, application } = result;
@@ -391,12 +394,13 @@ export const submitInterviewFeedbackById = async (interview_id: string, input: S
 
     await result.application.save();
 
-    await createNotification({
+    await Notification.create({
         recipient_id: result.application.candidate_id,
         title: "Interview feedback recorded",
         message: `Your application status is now ${result.application.status}.`,
         resource_type: "interview",
-        resource_id: result.interview._id
+        resource_id: result.interview._id,
+        read_at: null,
     });
 
     const { interview, application } = result;
