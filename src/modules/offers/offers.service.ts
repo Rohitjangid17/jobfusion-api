@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Application from "../applications/applications.model.ts";
 import Company from "../companies/companies.model.ts";
 import Job from "../jobs/jobs.model.ts";
-import { createNotification } from "../notifications/notifications.service.ts";
+import Notification from "../notifications/notifications.model.ts";
 import Offer from "./offers.model.ts";
 import type { CreateOfferInput, OfferActor, OfferDecisionInput, OfferFilter, OfferResponse } from "./offers.types.ts";
 
@@ -71,12 +71,13 @@ export const createNewOffer = async (input: CreateOfferInput, actor: OfferActor)
         status: "sent"
     });
 
-    await createNotification({
+    await Notification.create({
         recipient_id: offer.candidate_id,
         title: "You received a job offer",
         message: `A company has sent you an offer in ${offer.currency}.`,
         resource_type: "offer",
-        resource_id: offer._id
+        resource_id: offer._id,
+        read_at: null,
     });
 
     return {
@@ -228,12 +229,13 @@ export const decideOfferById = async (offer_id: string, input: OfferDecisionInpu
         await application.save();
     }
 
-    await createNotification({
+    await Notification.create({
         recipient_id: offer.created_by,
         title: "Candidate responded to an offer",
         message: `The candidate ${input.decision} the job offer.`,
         resource_type: "offer",
-        resource_id: offer._id
+        resource_id: offer._id,
+        read_at: null,
     });
 
     return {
@@ -296,12 +298,13 @@ export const withdrawOfferById = async (offer_id: string, actor: OfferActor) => 
     offer.status = "withdrawn";
     await offer.save();
 
-    await createNotification({
+    await Notification.create({
         recipient_id: offer.candidate_id,
         title: "Offer withdrawn",
         message: "A company has withdrawn your job offer.",
         resource_type: "offer",
-        resource_id: offer._id
+        resource_id: offer._id,
+        read_at: null,
     });
 
     return {
