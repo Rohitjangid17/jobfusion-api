@@ -95,3 +95,72 @@ export interface RecruiterDashboardResult {
     dashboard: RecruiterDashboardResponse | null;
     statusCode: number;
 }
+
+export interface AdminDashboardResponse {
+    users: {
+        total: number;
+        super_admins: number;
+        admins: number;
+        recruiters: number;
+        candidates: number;
+    };
+    companies: {
+        total: number;
+        active: number;
+        inactive: number;
+    };
+    jobs: {
+        total: number;
+        draft: number;
+        open: number;
+        closed: number;
+    };
+    applications: {
+        total: number;
+        status_counts: {
+            submitted: number;
+            reviewing: number;
+            shortlisted: number;
+            rejected: number;
+            hired: number;
+            withdrawn: number;
+        };
+    };
+    offers: {
+        total: number;
+        pending: number;
+        accepted: number;
+        declined: number;
+        withdrawn: number;
+    };
+    interviews: {
+        total: number;
+        scheduled: number;
+        completed: number;
+        cancelled: number;
+    };
+    recent_applications: Array<{
+        id: string;
+        job_id: string;
+        job_title: string | null;
+        candidate_id: string;
+        candidate_name: string | null;
+        status: string;
+        created_at: Date;
+    }>;
+    upcoming_interviews: Array<{
+        id: string;
+        application_id: string;
+        scheduled_at: Date;
+        duration_minutes: number;
+        meeting_url: string | null;
+    }>;
+    unread_notifications: number;
+}
+
+export interface AdminDashboardResult {
+    success: boolean;
+    message: string;
+    dashboard: AdminDashboardResponse | null;
+    statusCode: number;
+}
