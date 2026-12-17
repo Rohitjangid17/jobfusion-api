@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
 import Company from "../companies/companies.model.ts";
 import User from "../auth/auth.model.ts";
+import Application from "../applications/applications.model.ts";
 import Job from "./jobs.model.ts";
-import type { CreateJobInput, JobActor, JobFilter, JobListQuery, JobResponse, UpdateJobInput } from "./jobs.types.ts";
+import type { CreateJobInput, JobActor, JobFilter, JobListQuery, JobResponse, RecommendedJobResponse, UpdateJobInput } from "./jobs.types.ts";
 import { notifyMatchingJobAlerts } from "../job-alerts/job-alerts.service.ts";
 
 export const createNewJob = async (input: CreateJobInput, actor: JobActor) => {
@@ -127,7 +128,7 @@ export const getJobList = async (actor: JobActor, query: JobListQuery) => {
     if (query.salary_max !== undefined) filter.salary_min = { $lte: query.salary_max };
 
     const skip = (query.page - 1) * query.limit;
-const [jobs, total] = await Promise.all([ Job.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(query.limit), Job.countDocuments(filter) ]);
+    const [jobs, total] = await Promise.all([Job.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(query.limit), Job.countDocuments(filter)]);
 
     return {
         success: true as const,
@@ -147,6 +148,84 @@ const [jobs, total] = await Promise.all([ Job.find(filter).sort({ createdAt: -1,
         total,
         page: query.page,
         limit: query.limit,
+    };
+};
+
+export const getJobRecommendations = async (candidate_id: string) => {
+    const candidate = await User.findOne({ _id: candidate_id, role: "candidate", is_active: true }).select("skills location");
+
+    if (!candidate) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Candidate profile not found"
+        };
+    }
+
+    const candidateSkills = [...new Set((candidate.skills ?? []).map((skill) => skill.trim()).filter(Boolean))];
+    const candidateLocation = candidate.location?.trim() ?? "";
+
+    if (candidateSkills.length === 0 && candidateLocation.length === 0) {
+        return {
+            success: true as const,
+            message: "Add skills or a location to your profile to get job recommendations",
+            jobs: [],
+            total: 0
+        };
+    }
+
+    const [activeCompanies, appliedJobIds] = await Promise.all([Company.find({ is_active: true }).select("_id"), Application.distinct("job_id", { candidate_id })]);
+
+    const criteria: Array<{ skills?: RegExp; location?: RegExp }> = candidateSkills.map((skill) => ({
+        skills: new RegExp(`^${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
+    }));
+
+    if (candidateLocation) {
+        criteria.push({ location: new RegExp(candidateLocation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), });
+    }
+
+    const jobs = await Job.find({
+        status: "open",
+        company_id: { $in: activeCompanies.map((company) => company._id) },
+        _id: { $nin: appliedJobIds },
+        $or: criteria,
+    }).sort({ createdAt: -1, _id: -1 });
+
+    const hasSkills = candidateSkills.length > 0;
+    const hasLocation = candidateLocation.length > 0;
+    const skillWeight = hasSkills ? (hasLocation ? 0.8 : 1) : 0;
+    const locationWeight = hasLocation ? (hasSkills ? 0.2 : 1) : 0;
+
+    const recommendedJobs = jobs.map((job): RecommendedJobResponse => {
+        const jobSkills = new Set(job.skills.map((skill) => skill.trim().toLocaleLowerCase()));
+        const matchedSkills = candidateSkills.filter((skill) => jobSkills.has(skill.toLocaleLowerCase()));
+        const locationMatch = hasLocation && job.location.toLocaleLowerCase().includes(candidateLocation.toLocaleLowerCase());
+        const skillScore = hasSkills ? matchedSkills.length / candidateSkills.length : 0;
+        const matchScore = Math.round(skillScore * skillWeight * 100 + (locationMatch ? locationWeight * 100 : 0));
+
+        return {
+            id: job._id.toString(),
+            title: job.title,
+            description: job.description,
+            location: job.location,
+            employment_type: job.employment_type,
+            salary_min: job.salary_min ?? null,
+            salary_max: job.salary_max ?? null,
+            skills: job.skills,
+            status: job.status,
+            company_id: job.company_id.toString(),
+            recruiter_id: job.recruiter_id.toString(),
+            match_score: matchScore,
+            matched_skills: matchedSkills,
+            location_match: locationMatch,
+        };
+    }).sort((left, right) => right.match_score - left.match_score);
+
+    return {
+        success: true as const,
+        message: "Recommended jobs fetched successfully",
+        jobs: recommendedJobs,
+        total: recommendedJobs.length
     };
 };
 

@@ -33,3 +33,9 @@ export interface JobResponse {
     company_id: string;
     recruiter_id: string;
 }
+
+export interface RecommendedJobResponse extends JobResponse {
+    match_score: number;
+    matched_skills: string[];
+    location_match: boolean;
+}
