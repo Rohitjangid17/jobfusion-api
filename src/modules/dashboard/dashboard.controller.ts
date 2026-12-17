@@ -1,0 +1,32 @@
+import type { NextFunction, Request, Response } from "express";
+import type { AuthenticatedRequest } from "../auth/auth.types.ts";
+import { getCandidateDashboard } from "./dashboard.service.ts";
+import type { CandidateDashboardResult } from "./dashboard.types.ts";
+
+export const getCandidateDashboardData = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: candidateId } = (req as AuthenticatedRequest).user;
+        const result: CandidateDashboardResult = await getCandidateDashboard(candidateId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        if (!result.dashboard) {
+            res.status(500).json({
+                success: false,
+                message: result.message,
+            });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { dashboard: result.dashboard },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
