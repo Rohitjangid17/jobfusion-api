@@ -50,3 +50,48 @@ export interface CandidateDashboardRecommendationResult {
     total?: number;
     statusCode?: number;
 }
+
+export interface RecruiterDashboardResponse {
+    jobs: {
+        total: number;
+        open: number;
+        closed: number;
+        draft: number;
+    };
+    applications: {
+        total: number;
+        status_counts: {
+            submitted: number;
+            reviewing: number;
+            shortlisted: number;
+            rejected: number;
+            hired: number;
+            withdrawn: number;
+        };
+    };
+    recent_applications: Array<{
+        id: string;
+        job_id: string;
+        job_title: string | null;
+        candidate_id: string;
+        candidate_name: string | null;
+        status: string;
+        created_at: Date;
+    }>;
+    upcoming_interviews: Array<{
+        id: string;
+        application_id: string;
+        scheduled_at: Date;
+        duration_minutes: number;
+        meeting_url: string | null;
+    }>;
+    pending_offers: number;
+    unread_notifications: number;
+}
+
+export interface RecruiterDashboardResult {
+    success: boolean;
+    message: string;
+    dashboard: RecruiterDashboardResponse | null;
+    statusCode: number;
+}
