@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { createAdminUser } from "../auth/auth.service.ts";
 import type { CreateAdminInput, UpdateAdminInput } from "./admins.types.ts";
-import { deleteAdmin, getSingleAdminById, getAdminList, updateAdmin } from "./admins.service.ts";
+import { deleteAdmin, getSingleAdminById, getAdminList, reactivateAdmin, updateAdmin } from "./admins.service.ts";
 
 export const createAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -28,11 +28,7 @@ export const createAdmin = async (req: Request, res: Response, next: NextFunctio
     }
 };
 
-export const getAdmins = async (
-    _req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
+export const getAdmins = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const result = await getAdminList();
 
@@ -49,11 +45,7 @@ export const getAdmins = async (
     }
 };
 
-export const getAdminById = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
+export const getAdminById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const adminId = req.params.adminId;
         if (!adminId || Array.isArray(adminId)) {
@@ -83,11 +75,7 @@ export const getAdminById = async (
     }
 };
 
-export const updateAdminById = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
+export const updateAdminById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const adminId = req.params.adminId;
         if (!adminId || Array.isArray(adminId)) {
@@ -118,11 +106,7 @@ export const updateAdminById = async (
     }
 };
 
-export const deleteAdminById = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
+export const deleteAdminById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const adminId = req.params.adminId;
         if (!adminId || Array.isArray(adminId)) {
@@ -146,6 +130,34 @@ export const deleteAdminById = async (
             data: {
                 admin: result.admin,
             },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reactivateAdminById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const adminId = req.params.adminId;
+        if (!adminId || Array.isArray(adminId)) {
+            res.status(404).json({ success: false, message: "Admin not found" });
+            return;
+        }
+
+        const result = await reactivateAdmin(adminId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({
+                success: false,
+                message: result.message,
+            });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Admin reactivated successfully",
+            data: { admin: result.admin },
         });
     } catch (error) {
         next(error);

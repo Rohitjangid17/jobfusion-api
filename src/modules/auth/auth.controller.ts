@@ -1,8 +1,8 @@
 
 import type { Request, Response, NextFunction } from "express";
-import { changeUserPassword, createPasswordReset, getCurrentUser, loginUser, registerUser, resetUserPassword } from "./auth.service.ts";
+import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, getCurrentUser, loginUser, registerUser, resetUserPassword } from "./auth.service.ts";
 import type { AuthenticatedRequest } from "./auth.types.ts";
-import type { ChangePasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
 import { normalizeIpAddress } from "../../shared/utils/index.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -110,6 +110,40 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
     try {
         const input: ResetPasswordInput = req.body;
         const result = await resetUserPassword(input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deactivateAccount = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const input: ConfirmPasswordInput = req.body;
+        const result = await deactivateUserAccount(userId, input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteAccount = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const input: ConfirmPasswordInput = req.body;
+        const result = await deleteUserAccount(userId, input);
 
         if (!result.success) {
             res.status(result.statusCode).json({ success: false, message: result.message });

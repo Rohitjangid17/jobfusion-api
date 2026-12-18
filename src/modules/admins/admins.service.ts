@@ -112,11 +112,38 @@ export const deleteAdmin = async (adminId: string) => {
         };
     }
 
-    const admin = await User.findOneAndUpdate(
-        { _id: adminId, role: "admin" },
-        { $set: { is_active: false } },
-        { new: true, runValidators: true }
-    );
+    const admin = await User.findOneAndUpdate({ _id: adminId, role: "admin" }, { $set: { is_active: false } }, { new: true, runValidators: true });
+
+    if (!admin) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Admin not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        admin: {
+            id: admin._id.toString(),
+            name: admin.name,
+            email: admin.email,
+            role: "admin" as const,
+            is_active: admin.is_active,
+        },
+    };
+};
+
+export const reactivateAdmin = async (adminId: string) => {
+    if (!mongoose.isValidObjectId(adminId)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Admin not found",
+        };
+    }
+
+    const admin = await User.findOneAndUpdate({ _id: adminId, role: "admin" }, { $set: { is_active: true } }, { new: true, runValidators: true });
 
     if (!admin) {
         return {

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import User from "./auth.model.ts";
 import type { UserRole } from "./auth.types.ts";
-import type { ChangePasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
 import { generateAccessToken } from "../../shared/utils/index.ts";
 
@@ -248,5 +248,60 @@ export const resetUserPassword = async (input: ResetPasswordInput) => {
     return {
         success: true as const,
         message: "Password reset successfully",
+    };
+};
+
+export const deactivateUserAccount = async (user_id: string, input: ConfirmPasswordInput) => {
+    const user = await User.findById(user_id).select("+password");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    if (!await bcrypt.compare(input.password, user.password)) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Password is incorrect",
+        };
+    }
+
+    user.is_active = false;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Account deactivated successfully",
+    };
+};
+
+export const deleteUserAccount = async (user_id: string, input: ConfirmPasswordInput) => {
+    const user = await User.findById(user_id).select("+password");
+
+    if (!user) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found",
+        };
+    }
+
+    if (!await bcrypt.compare(input.password, user.password)) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Password is incorrect",
+        };
+    }
+
+    await User.findByIdAndDelete(user_id);
+
+    return {
+        success: true as const,
+        message: "Account deleted successfully",
     };
 };
