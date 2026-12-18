@@ -21,3 +21,12 @@ export interface AuthenticatedUser {
 export interface AuthenticatedRequest extends Request {
     user: AuthenticatedUser;
 }
+
+export interface AuthSessionResponse {
+    id: string;
+    ip_address: string;
+    user_agent: string;
+    expires_at: Date;
+    revoked_at: Date | null;
+    created_at: Date;
+}

@@ -29,9 +29,14 @@ export const confirmPasswordSchema = z.object({
     password: z.string().min(1, "Password is required"),
 }).strict();
 
+export const refreshTokenSchema = z.object({
+    refresh_token: z.string().length(64, "Please enter a valid refresh token"),
+}).strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ConfirmPasswordInput = z.infer<typeof confirmPasswordSchema>;
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;

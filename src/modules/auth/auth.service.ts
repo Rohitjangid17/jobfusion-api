@@ -1,11 +1,14 @@
 
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
+import mongoose from "mongoose";
 import User from "./auth.model.ts";
-import type { UserRole } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
+import AuthSession from "./auth-session.model.ts";
+import type { AuthSessionResponse, UserRole } from "./auth.types.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
 import { generateAccessToken } from "../../shared/utils/index.ts";
+import { REFRESH_TOKEN_EXPIRES_IN_DAYS } from "../../shared/constants/index.ts";
 
 const createUser = async (input: RegisterInput, role: UserRole) => {
     try {
@@ -69,7 +72,7 @@ export const registerUser = (input: RegisterInput) => createUser(input, "candida
 
 export const createAdminUser = (input: RegisterInput) => createUser(input, "admin");
 
-export const loginUser = async (input: LoginInput, ip_address: string) => {
+export const loginUser = async (input: LoginInput, ip_address: string, user_agent: string) => {
     const { email, password } = input;
 
     const user = await User.findOne({ email }).select("+password");
@@ -121,6 +124,19 @@ export const loginUser = async (input: LoginInput, ip_address: string) => {
         };
     }
 
+    const refreshToken = randomBytes(32).toString("hex");
+    const refreshTokenHash = createHash("sha256").update(refreshToken).digest("hex");
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRES_IN_DAYS * 24 * 60 * 60 * 1000);
+
+    await AuthSession.create({
+        user_id: user._id,
+        refresh_token_hash: refreshTokenHash,
+        expires_at: expiresAt,
+        revoked_at: null,
+        ip_address,
+        user_agent,
+    });
+
     await AuditLog.create({
         actor_id: userData.id,
         action: "login",
@@ -137,6 +153,7 @@ export const loginUser = async (input: LoginInput, ip_address: string) => {
         success: true as const,
         user: userData,
         accessToken,
+        refreshToken,
     };
 };
 
@@ -303,5 +320,150 @@ export const deleteUserAccount = async (user_id: string, input: ConfirmPasswordI
     return {
         success: true as const,
         message: "Account deleted successfully",
+    };
+};
+
+export const refreshAuthSession = async (input: RefreshTokenInput, ip_address: string, user_agent: string) => {
+    const refreshTokenHash = createHash("sha256").update(input.refresh_token).digest("hex");
+    const session = await AuthSession.findOne({
+        refresh_token_hash: refreshTokenHash,
+        revoked_at: null,
+        expires_at: { $gt: new Date() },
+    });
+
+    if (!session) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Refresh token is invalid or expired",
+        };
+    }
+
+    const user = await User.findById(session.user_id).select("name email role company_id is_active");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "User not found or account is inactive",
+        };
+    }
+
+    const userData = {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role as UserRole,
+        company_id: user.company_id?.toString() ?? null,
+    };
+    const accessToken = generateAccessToken({
+        id: userData.id,
+        role: userData.role,
+        company_id: userData.company_id,
+    });
+
+    if (!accessToken) {
+        return {
+            success: false as const,
+            statusCode: 500,
+            message: "JWT_SECRET is not configured",
+        };
+    }
+
+    const refreshToken = randomBytes(32).toString("hex");
+    session.refresh_token_hash = createHash("sha256").update(refreshToken).digest("hex");
+    session.expires_at = new Date(
+        Date.now() + REFRESH_TOKEN_EXPIRES_IN_DAYS * 24 * 60 * 60 * 1000
+    );
+    session.ip_address = ip_address;
+    session.user_agent = user_agent;
+    await session.save();
+
+    return {
+        success: true as const,
+        user: userData,
+        accessToken,
+        refreshToken,
+    };
+};
+
+export const logoutAuthSession = async (input: RefreshTokenInput) => {
+    const refreshTokenHash = createHash("sha256").update(input.refresh_token).digest("hex");
+    const session = await AuthSession.findOne({
+        refresh_token_hash: refreshTokenHash,
+        revoked_at: null,
+        expires_at: { $gt: new Date() },
+    });
+
+    if (!session) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Refresh token is invalid or expired",
+        };
+    }
+
+    session.revoked_at = new Date();
+    await session.save();
+
+    return {
+        success: true as const,
+        message: "Logged out successfully",
+    };
+};
+
+export const getAuthSessionList = async (user_id: string) => {
+    const sessions = await AuthSession.find({
+        user_id,
+        revoked_at: null,
+        expires_at: { $gt: new Date() },
+    }).sort({ createdAt: -1, _id: -1 });
+
+    return {
+        success: true as const,
+        message: "Sessions fetched successfully",
+        sessions: sessions.map((session): AuthSessionResponse => ({
+            id: session._id.toString(),
+            ip_address: session.ip_address,
+            user_agent: session.user_agent,
+            expires_at: session.expires_at,
+            revoked_at: session.revoked_at ?? null,
+            created_at: session.createdAt,
+        })),
+        total: sessions.length,
+    };
+};
+
+export const revokeAuthSession = async (user_id: string, session_id: string | string[] | undefined) => {
+    if (typeof session_id !== "string" || !mongoose.isValidObjectId(session_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Session not found",
+        };
+    }
+
+    const session = await AuthSession.findOneAndUpdate(
+        {
+            _id: session_id,
+            user_id,
+            revoked_at: null,
+            expires_at: { $gt: new Date() },
+        },
+        { $set: { revoked_at: new Date() } },
+        { new: true, runValidators: true }
+    );
+
+    if (!session) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Session not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        message: "Session revoked successfully",
     };
 };
