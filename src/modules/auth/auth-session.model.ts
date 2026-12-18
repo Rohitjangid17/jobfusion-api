@@ -32,6 +32,10 @@ const authSessionSchema = new Schema(
             trim: true,
             maxlength: 500,
         },
+        is_trusted: {
+            type: Boolean,
+            default: false,
+        },
     },
     { timestamps: true }
 );

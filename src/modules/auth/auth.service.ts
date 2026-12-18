@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "crypto";
 import mongoose from "mongoose";
 import User from "./auth.model.ts";
 import AuthSession from "./auth-session.model.ts";
-import type { AuthSessionResponse, UserRole } from "./auth.types.ts";
+import type { AuthDeviceResponse, AuthSessionResponse, UserRole } from "./auth.types.ts";
 import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyTwoFactorInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
 import { generateAccessToken, generateTotpSecret, generateTotpUri, verifyTotp } from "../../shared/utils/index.ts";
@@ -678,5 +678,129 @@ export const revokeAuthSession = async (user_id: string, session_id: string | st
     return {
         success: true as const,
         message: "Session revoked successfully",
+    };
+};
+
+export const getAuthDeviceList = async (user_id: string) => {
+    const sessions = await AuthSession.find({
+        user_id,
+        revoked_at: null,
+        expires_at: { $gt: new Date() },
+    }).sort({ createdAt: -1, _id: -1 });
+
+    return {
+        success: true as const,
+        message: "Devices fetched successfully",
+        devices: sessions.map((session): AuthDeviceResponse => ({
+            id: session._id.toString(),
+            ip_address: session.ip_address,
+            user_agent: session.user_agent,
+            is_trusted: session.is_trusted ?? false,
+            expires_at: session.expires_at,
+            created_at: session.createdAt,
+        })),
+        total: sessions.length,
+    };
+};
+
+export const revokeAuthDevice = async (user_id: string, device_id: string | string[] | undefined) => {
+    if (typeof device_id !== "string" || !mongoose.isValidObjectId(device_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Device not found",
+        };
+    }
+
+    const session = await AuthSession.findOneAndUpdate(
+        {
+            _id: device_id,
+            user_id,
+            revoked_at: null,
+            expires_at: { $gt: new Date() },
+        },
+        { $set: { revoked_at: new Date() } },
+        { new: true, runValidators: true }
+    );
+
+    if (!session) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Device not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        message: "Device revoked successfully",
+    };
+};
+
+export const revokeOtherAuthDevices = async ( user_id: string, input: RefreshTokenInput ) => {
+    const refreshTokenHash = createHash("sha256").update(input.refresh_token).digest("hex");
+    const currentSession = await AuthSession.findOne({
+        user_id,
+        refresh_token_hash: refreshTokenHash,
+        revoked_at: null,
+        expires_at: { $gt: new Date() },
+    });
+
+    if (!currentSession) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Refresh token is invalid or expired",
+        };
+    }
+
+    const result = await AuthSession.updateMany(
+        {
+            user_id,
+            _id: { $ne: currentSession._id },
+            revoked_at: null,
+            expires_at: { $gt: new Date() },
+        },
+        { $set: { revoked_at: new Date() } }
+    );
+
+    return {
+        success: true as const,
+        message: "Other devices revoked successfully",
+        revoked_devices: result.modifiedCount,
+    };
+};
+
+export const trustAuthDevice = async ( user_id: string, device_id: string | string[] | undefined ) => {
+    if (typeof device_id !== "string" || !mongoose.isValidObjectId(device_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Device not found",
+        };
+    }
+
+    const session = await AuthSession.findOneAndUpdate(
+        {
+            _id: device_id,
+            user_id,
+            revoked_at: null,
+            expires_at: { $gt: new Date() },
+        },
+        { $set: { is_trusted: true } },
+        { new: true, runValidators: true }
+    );
+
+    if (!session) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Device not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        message: "Device trusted successfully",
     };
 };

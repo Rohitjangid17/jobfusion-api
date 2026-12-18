@@ -1,6 +1,6 @@
 
 import { Router } from "express";
-import { changePassword, deactivateAccount, deleteAccount, disableTwoFactorAuth, enableTwoFactorAuth, forgotPassword, getMe, getSessions, login, logout, refresh, register, resetPassword, revokeSession, setupTwoFactorAuth, verifyTwoFactorAuth } from "./auth.controller.ts";
+import { changePassword, deactivateAccount, deleteAccount, disableTwoFactorAuth, enableTwoFactorAuth, forgotPassword, getDevices, getMe, getSessions, login, logout, markDeviceTrusted, refresh, register, removeDevice, removeOtherDevices, resetPassword, revokeSession, setupTwoFactorAuth, verifyTwoFactorAuth, } from "./auth.controller.ts";
 import validateRequest from "../../middleware/validate-request.middleware.ts";
 import { changePasswordSchema, confirmPasswordSchema, disableTwoFactorSchema, enableTwoFactorSchema, forgotPasswordSchema, loginSchema, refreshTokenSchema, registerSchema, resetPasswordSchema, verifyTwoFactorSchema } from "./auth.validation.ts";
 import authenticate from "../../middleware/authenticate.middleware.ts";
@@ -20,6 +20,10 @@ router.post("/2fa/disable", authenticate, validateRequest(disableTwoFactorSchema
 router.get("/me", authenticate, getMe);
 router.get("/sessions", authenticate, getSessions);
 router.delete("/sessions/:sessionId", authenticate, revokeSession);
+router.get("/devices", authenticate, getDevices);
+router.delete("/devices", authenticate, validateRequest(refreshTokenSchema), removeOtherDevices);
+router.delete("/devices/:deviceId", authenticate, removeDevice);
+router.patch("/devices/:deviceId/trust", authenticate, markDeviceTrusted);
 router.post("/change-password", authenticate, validateRequest(changePasswordSchema), changePassword);
 router.patch("/deactivate", authenticate, validateRequest(confirmPasswordSchema), deactivateAccount);
 router.delete("/account", authenticate, validateRequest(confirmPasswordSchema), deleteAccount);

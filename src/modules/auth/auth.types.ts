@@ -30,3 +30,12 @@ export interface AuthSessionResponse {
     revoked_at: Date | null;
     created_at: Date;
 }
+
+export interface AuthDeviceResponse {
+    id: string;
+    ip_address: string;
+    user_agent: string;
+    is_trusted: boolean;
+    expires_at: Date;
+    created_at: Date;
+}
