@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, disableTwoFactor, enableTwoFactor, getAuthDeviceList, getAuthSessionList, getCurrentUser, loginUser, logoutAuthSession, refreshAuthSession, registerUser, resetUserPassword, revokeAuthSession, revokeAuthDevice, revokeOtherAuthDevices, setupTwoFactor, trustAuthDevice, verifyTwoFactorLogin, } from "./auth.service.ts";
+import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, disableTwoFactor, enableTwoFactor, getAuthDeviceList, getAuthSessionList, getCurrentUser, getEmailVerificationStatus, loginUser, logoutAuthSession, refreshAuthSession, registerUser, resetUserPassword, revokeAuthSession, revokeAuthDevice, revokeOtherAuthDevices, sendEmailVerification, setupTwoFactor, trustAuthDevice, verifyTwoFactorLogin, verifyUserEmail } from "./auth.service.ts";
 import type { AuthenticatedRequest } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyTwoFactorInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyEmailInput, VerifyTwoFactorInput } from "./auth.validation.ts";
 import { normalizeIpAddress } from "../../shared/utils/index.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -296,6 +296,62 @@ export const markDeviceTrusted = async (req: Request, res: Response, next: NextF
         }
 
         res.status(200).json({ success: true, message: result.message });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const sendVerificationEmail = async ( req: Request, res: Response, next: NextFunction ): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const result = await sendEmailVerification(userId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { verification_token: result.verification_token },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const verifyEmail = async ( req: Request, res: Response, next: NextFunction ): Promise<void> => {
+    try {
+        const input: VerifyEmailInput = req.body;
+        const result = await verifyUserEmail(input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getVerificationStatus = async ( req: Request, res: Response, next: NextFunction ): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const result = await getEmailVerificationStatus(userId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { status: result.status },
+        });
     } catch (error) {
         next(error);
     }

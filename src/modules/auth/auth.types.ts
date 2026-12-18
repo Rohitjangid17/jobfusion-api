@@ -39,3 +39,8 @@ export interface AuthDeviceResponse {
     expires_at: Date;
     created_at: Date;
 }
+
+export interface EmailVerificationStatus {
+    email: string;
+    email_verified: boolean;
+}

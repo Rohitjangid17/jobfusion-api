@@ -52,6 +52,20 @@ const userSchema = new Schema(
             default: null,
             select: false,
         },
+        email_verified: {
+            type: Boolean,
+            default: false,
+        },
+        email_verification_token_hash: {
+            type: String,
+            default: null,
+            select: false,
+        },
+        email_verification_expires_at: {
+            type: Date,
+            default: null,
+            select: false,
+        },
         role: {
             type: String,
             required: true,

@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import User from "./auth.model.ts";
 import AuthSession from "./auth-session.model.ts";
 import type { AuthDeviceResponse, AuthSessionResponse, UserRole } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyTwoFactorInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyEmailInput, VerifyTwoFactorInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
 import { generateAccessToken, generateTotpSecret, generateTotpUri, verifyTotp } from "../../shared/utils/index.ts";
 import { REFRESH_TOKEN_EXPIRES_IN_DAYS } from "../../shared/constants/index.ts";
@@ -737,7 +737,7 @@ export const revokeAuthDevice = async (user_id: string, device_id: string | stri
     };
 };
 
-export const revokeOtherAuthDevices = async ( user_id: string, input: RefreshTokenInput ) => {
+export const revokeOtherAuthDevices = async (user_id: string, input: RefreshTokenInput) => {
     const refreshTokenHash = createHash("sha256").update(input.refresh_token).digest("hex");
     const currentSession = await AuthSession.findOne({
         user_id,
@@ -771,7 +771,7 @@ export const revokeOtherAuthDevices = async ( user_id: string, input: RefreshTok
     };
 };
 
-export const trustAuthDevice = async ( user_id: string, device_id: string | string[] | undefined ) => {
+export const trustAuthDevice = async (user_id: string, device_id: string | string[] | undefined) => {
     if (typeof device_id !== "string" || !mongoose.isValidObjectId(device_id)) {
         return {
             success: false as const,
@@ -802,5 +802,83 @@ export const trustAuthDevice = async ( user_id: string, device_id: string | stri
     return {
         success: true as const,
         message: "Device trusted successfully",
+    };
+};
+
+export const sendEmailVerification = async (user_id: string) => {
+    const user = await User.findById(user_id).select("+email_verification_token_hash +email_verification_expires_at");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    if (user.email_verified) {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Email is already verified",
+        };
+    }
+
+    const verificationToken = randomBytes(32).toString("hex");
+    user.email_verification_token_hash = createHash("sha256").update(verificationToken).digest("hex");
+    user.email_verification_expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Email verification token generated successfully",
+        verification_token: verificationToken,
+    };
+};
+
+export const verifyUserEmail = async (input: VerifyEmailInput) => {
+    const verificationTokenHash = createHash("sha256").update(input.verification_token).digest("hex");
+    const user = await User.findOne({
+        email_verification_token_hash: verificationTokenHash,
+        email_verification_expires_at: { $gt: new Date() },
+    });
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "Verification token is invalid or expired",
+        };
+    }
+
+    user.email_verified = true;
+    user.email_verification_token_hash = null;
+    user.email_verification_expires_at = null;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Email verified successfully",
+    };
+};
+
+export const getEmailVerificationStatus = async (user_id: string) => {
+    const user = await User.findById(user_id).select("email email_verified");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    return {
+        success: true as const,
+        message: "Email verification status fetched successfully",
+        status: {
+            email: user.email,
+            email_verified: user.email_verified,
+        },
     };
 };
