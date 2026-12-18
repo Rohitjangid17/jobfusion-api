@@ -1,8 +1,9 @@
 
 import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "crypto";
 import User from "./auth.model.ts";
 import type { UserRole } from "./auth.types.ts";
-import type { LoginInput, RegisterInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
 import { generateAccessToken } from "../../shared/utils/index.ts";
 
@@ -159,5 +160,93 @@ export const getCurrentUser = async (userId: string) => {
             role: user.role as UserRole,
             company_id: user.company_id?.toString() ?? null,
         },
+    };
+};
+
+export const changeUserPassword = async (user_id: string, input: ChangePasswordInput) => {
+    const user = await User.findById(user_id).select("+password");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    const isCurrentPasswordValid = await bcrypt.compare(input.current_password, user.password);
+
+    if (!isCurrentPasswordValid) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Current password is incorrect",
+        };
+    }
+
+    const isSamePassword = await bcrypt.compare(input.new_password, user.password);
+
+    if (isSamePassword) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "New password must be different from the current password",
+        };
+    }
+
+    user.password = await bcrypt.hash(input.new_password, 12);
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Password changed successfully",
+    };
+};
+
+export const createPasswordReset = async (input: ForgotPasswordInput) => {
+    const user = await User.findOne({ email: input.email, is_active: true });
+
+    if (!user) {
+        return {
+            success: true as const,
+            message: "If an account exists for this email, a password reset token was generated",
+        };
+    }
+
+    const resetToken = randomBytes(32).toString("hex");
+    user.password_reset_token_hash = createHash("sha256").update(resetToken).digest("hex");
+    user.password_reset_expires_at = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "If an account exists for this email, a password reset token was generated",
+        reset_token: resetToken,
+    };
+};
+
+export const resetUserPassword = async (input: ResetPasswordInput) => {
+    const resetTokenHash = createHash("sha256").update(input.reset_token).digest("hex");
+    const user = await User.findOne({
+        password_reset_token_hash: resetTokenHash,
+        password_reset_expires_at: { $gt: new Date() },
+    });
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "Reset token is invalid or expired",
+        };
+    }
+
+    user.password = await bcrypt.hash(input.new_password, 12);
+    user.password_reset_token_hash = null;
+    user.password_reset_expires_at = null;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Password reset successfully",
     };
 };

@@ -23,6 +23,16 @@ const userSchema = new Schema(
             required: true,
             select: false,
         },
+        password_reset_token_hash: {
+            type: String,
+            default: null,
+            select: false,
+        },
+        password_reset_expires_at: {
+            type: Date,
+            default: null,
+            select: false,
+        },
         role: {
             type: String,
             required: true,
