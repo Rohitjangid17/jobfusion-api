@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { registerUser, loginUser, getCurrentUser } from "./auth.service.ts";
 import type { AuthenticatedRequest } from "./auth.types.ts";
 import type { LoginInput, RegisterInput } from "./auth.validation.ts";
+import { normalizeIpAddress } from "../../shared/utils/index.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -10,10 +11,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         const result = await registerUser(input);
 
         if (!result.success) {
-            res.status(result.statusCode).json({
-                success: false,
-                message: result.message,
-            });
+            res.status(result.statusCode).json({ success: false, message: result.message });
             return;
         }
 
@@ -22,7 +20,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
             message: "Registration successful",
             data: {
                 user: result.user,
-                accessToken: result.accessToken,
+                accessToken: result.accessToken
             },
         });
     } catch (error) {
@@ -30,20 +28,13 @@ export const register = async (req: Request, res: Response, next: NextFunction):
     }
 };
 
-export const login = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
+export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const input: LoginInput = req.body;
-        const result = await loginUser(input);
+        const result = await loginUser(input, normalizeIpAddress(req.ip ?? req.socket.remoteAddress));
 
         if (!result.success) {
-            res.status(result.statusCode).json({
-                success: false,
-                message: result.message,
-            });
+            res.status(result.statusCode).json({ success: false, message: result.message });
             return;
         }
 
@@ -52,7 +43,7 @@ export const login = async (
             message: "Login successful",
             data: {
                 user: result.user,
-                accessToken: result.accessToken,
+                accessToken: result.accessToken
             },
         });
     } catch (error) {
@@ -60,23 +51,14 @@ export const login = async (
     }
 };
 
-export const getMe = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
+export const getMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const authenticatedReq = req as AuthenticatedRequest;
 
-        const result = await getCurrentUser(
-            authenticatedReq.user.id
-        );
+        const result = await getCurrentUser(authenticatedReq.user.id);
 
         if (!result.success) {
-            res.status(result.statusCode).json({
-                success: false,
-                message: result.message,
-            });
+            res.status(result.statusCode).json({ success: false, message: result.message });
             return;
         }
 

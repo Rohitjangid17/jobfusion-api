@@ -14,3 +14,5 @@ export const INTERVIEW_RECOMMENDATIONS = ["proceed", "next_round", "reject",] as
 export const OFFER_STATUSES = ["sent", "accepted", "declined", "withdrawn",] as const;
 export const ONBOARDING_STATUSES = ["in_progress", "completed"] as const;
 export const NOTIFICATION_RESOURCE_TYPES = ["application", "interview", "offer", "onboarding", "job",] as const;
+export const AUDIT_ACTIONS = ["create", "update", "delete", "login", "logout", "read",] as const;
+export const AUDIT_RESOURCE_TYPES = ["auth", "user", "company", "job", "application", "interview", "offer", "onboarding", "notification", "report", "saved-job", "job-alert", "dashboard", "audit-log",] as const;

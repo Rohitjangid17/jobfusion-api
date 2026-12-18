@@ -1,48 +1,10 @@
 
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import type { HydratedDocument } from "mongoose";
-
 import User from "./auth.model.ts";
-import type { UserDocument } from "./auth.model.ts";
-
-import {
-    JWT_SECRET,
-    JWT_EXPIRES_IN,
-} from "../../shared/constants/index.ts";
-
-import type {
-    AuthenticatedUser,
-    AccessTokenPayload,
-    UserRole,
-} from "./auth.types.ts";
-
-import type {
-    LoginInput,
-    RegisterInput,
-} from "./auth.validation.ts";
-
-const getUserResponse = (
-    user: HydratedDocument<UserDocument>
-): AuthenticatedUser => ({
-    id: user._id.toString(),
-    name: user.name,
-    email: user.email,
-    role: user.role as UserRole,
-    company_id: user.company_id?.toString() ?? null,
-});
-
-const generateAccessToken = (
-    payload: AccessTokenPayload
-): string => {
-    if (!JWT_SECRET) {
-        throw new Error("JWT_SECRET is not configured");
-    }
-
-    return jwt.sign(payload, JWT_SECRET, {
-        expiresIn: (JWT_EXPIRES_IN || "1d") as NonNullable<jwt.SignOptions["expiresIn"]>,
-    });
-};
+import type { UserRole } from "./auth.types.ts";
+import type { LoginInput, RegisterInput } from "./auth.validation.ts";
+import AuditLog from "../audit-logs/audit-logs.model.ts";
+import { generateAccessToken } from "../../shared/utils/index.ts";
 
 const createUser = async (input: RegisterInput, role: UserRole) => {
     try {
@@ -63,24 +25,34 @@ const createUser = async (input: RegisterInput, role: UserRole) => {
             role,
         });
 
-        const userData = getUserResponse(user);
+        const userData = {
+            id: user._id.toString(),
+            name: user.name,
+            email: user.email,
+            role: user.role as UserRole,
+            company_id: user.company_id?.toString() ?? null,
+        };
+        const accessToken = generateAccessToken({
+            id: userData.id,
+            role: userData.role,
+            company_id: userData.company_id,
+        });
+
+        if (!accessToken) {
+            return {
+                success: false as const,
+                statusCode: 500,
+                message: "JWT_SECRET is not configured",
+            };
+        }
 
         return {
             success: true as const,
             user: userData,
-            accessToken: generateAccessToken({
-                id: userData.id,
-                role: userData.role,
-                company_id: userData.company_id,
-            }),
+            accessToken,
         };
     } catch (error) {
-        if (
-            typeof error === "object" &&
-            error !== null &&
-            "code" in error &&
-            error.code === 11000
-        ) {
+        if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
             return {
                 success: false as const,
                 statusCode: 409,
@@ -92,13 +64,11 @@ const createUser = async (input: RegisterInput, role: UserRole) => {
     }
 };
 
-export const registerUser = (input: RegisterInput) =>
-    createUser(input, "candidate");
+export const registerUser = (input: RegisterInput) => createUser(input, "candidate");
 
-export const createAdminUser = (input: RegisterInput) =>
-    createUser(input, "admin");
+export const createAdminUser = (input: RegisterInput) => createUser(input, "admin");
 
-export const loginUser = async (input: LoginInput) => {
+export const loginUser = async (input: LoginInput, ip_address: string) => {
     const { email, password } = input;
 
     const user = await User.findOne({ email }).select("+password");
@@ -129,16 +99,43 @@ export const loginUser = async (input: LoginInput) => {
         };
     }
 
-    const userData = getUserResponse(user);
+    const userData = {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role as UserRole,
+        company_id: user.company_id?.toString() ?? null,
+    };
+    const accessToken = generateAccessToken({
+        id: userData.id,
+        role: userData.role,
+        company_id: userData.company_id,
+    });
+
+    if (!accessToken) {
+        return {
+            success: false as const,
+            statusCode: 500,
+            message: "JWT_SECRET is not configured",
+        };
+    }
+
+    await AuditLog.create({
+        actor_id: userData.id,
+        action: "login",
+        resource_type: "auth",
+        resource_id: userData.id,
+        ip_address,
+        details: {
+            email: userData.email,
+            role: userData.role,
+        },
+    });
 
     return {
         success: true as const,
         user: userData,
-        accessToken: generateAccessToken({
-            id: userData.id,
-            role: userData.role,
-            company_id: userData.company_id,
-        }),
+        accessToken,
     };
 };
 
@@ -155,6 +152,12 @@ export const getCurrentUser = async (userId: string) => {
 
     return {
         success: true as const,
-        user: getUserResponse(user),
+        user: {
+            id: user._id.toString(),
+            name: user.name,
+            email: user.email,
+            role: user.role as UserRole,
+            company_id: user.company_id?.toString() ?? null,
+        },
     };
 };

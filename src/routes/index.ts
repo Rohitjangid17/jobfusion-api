@@ -14,6 +14,7 @@ import reportRoutes from "../modules/reports/reports.routes.ts";
 import savedJobRoutes from "../modules/saved-jobs/saved-jobs.routes.ts";
 import jobAlertRoutes from "../modules/job-alerts/job-alerts.routes.ts";
 import dashboardRoutes from "../modules/dashboard/dashboard.routes.ts";
+import auditLogRoutes from "../modules/audit-logs/audit-logs.routes.ts";
 
 export const apiRoutes = Router();
 
@@ -32,3 +33,4 @@ apiRoutes.use("/reports", reportRoutes);
 apiRoutes.use("/saved-jobs", savedJobRoutes);
 apiRoutes.use("/job-alerts", jobAlertRoutes);
 apiRoutes.use("/dashboard", dashboardRoutes);
+apiRoutes.use("/audit-logs", auditLogRoutes);
