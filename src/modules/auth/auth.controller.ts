@@ -1,8 +1,7 @@
-
 import type { Request, Response, NextFunction } from "express";
-import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, getAuthSessionList, getCurrentUser, loginUser, logoutAuthSession, refreshAuthSession, registerUser, resetUserPassword, revokeAuthSession } from "./auth.service.ts";
+import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, disableTwoFactor, enableTwoFactor, getAuthSessionList, getCurrentUser, loginUser, logoutAuthSession, refreshAuthSession, registerUser, resetUserPassword, revokeAuthSession, setupTwoFactor, verifyTwoFactorLogin } from "./auth.service.ts";
 import type { AuthenticatedRequest } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyTwoFactorInput } from "./auth.validation.ts";
 import { normalizeIpAddress } from "../../shared/utils/index.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -42,6 +41,18 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
             return;
         }
 
+        if (result.requires_2fa) {
+            res.status(200).json({
+                success: true,
+                message: "Two-factor authentication required",
+                data: {
+                    requires_2fa: true,
+                    challenge_token: result.challenge_token,
+                },
+            });
+            return;
+        }
+
         res.status(200).json({
             success: true,
             message: "Login successful",
@@ -51,6 +62,91 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
                 refreshToken: result.refreshToken,
             },
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const setupTwoFactorAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const result = await setupTwoFactor(userId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: {
+                secret: result.secret,
+                otp_uri: result.otp_uri,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const enableTwoFactorAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const input: EnableTwoFactorInput = req.body;
+        const result = await enableTwoFactor(userId, input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const verifyTwoFactorAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const input: VerifyTwoFactorInput = req.body;
+        const result = await verifyTwoFactorLogin(
+            input,
+            normalizeIpAddress(req.ip ?? req.socket.remoteAddress),
+            req.get("user-agent")?.trim() || "unknown"
+        );
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Two-factor authentication verified successfully",
+            data: {
+                user: result.user,
+                accessToken: result.accessToken,
+                refreshToken: result.refreshToken,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const disableTwoFactorAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const input: DisableTwoFactorInput = req.body;
+        const result = await disableTwoFactor(userId, input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
     } catch (error) {
         next(error);
     }

@@ -33,6 +33,25 @@ const userSchema = new Schema(
             default: null,
             select: false,
         },
+        two_factor_enabled: {
+            type: Boolean,
+            default: false,
+        },
+        two_factor_secret: {
+            type: String,
+            default: null,
+            select: false,
+        },
+        two_factor_challenge_hash: {
+            type: String,
+            default: null,
+            select: false,
+        },
+        two_factor_challenge_expires_at: {
+            type: Date,
+            default: null,
+            select: false,
+        },
         role: {
             type: String,
             required: true,

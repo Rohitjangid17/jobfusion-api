@@ -5,9 +5,9 @@ import mongoose from "mongoose";
 import User from "./auth.model.ts";
 import AuthSession from "./auth-session.model.ts";
 import type { AuthSessionResponse, UserRole } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput } from "./auth.validation.ts";
+import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyTwoFactorInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
-import { generateAccessToken } from "../../shared/utils/index.ts";
+import { generateAccessToken, generateTotpSecret, generateTotpUri, verifyTotp } from "../../shared/utils/index.ts";
 import { REFRESH_TOKEN_EXPIRES_IN_DAYS } from "../../shared/constants/index.ts";
 
 const createUser = async (input: RegisterInput, role: UserRole) => {
@@ -75,7 +75,7 @@ export const createAdminUser = (input: RegisterInput) => createUser(input, "admi
 export const loginUser = async (input: LoginInput, ip_address: string, user_agent: string) => {
     const { email, password } = input;
 
-    const user = await User.findOne({ email }).select("+password");
+    const user = await User.findOne({ email }).select("+password +two_factor_challenge_hash +two_factor_challenge_expires_at");
 
     if (!user) {
         return {
@@ -110,6 +110,20 @@ export const loginUser = async (input: LoginInput, ip_address: string, user_agen
         role: user.role as UserRole,
         company_id: user.company_id?.toString() ?? null,
     };
+
+    if (user.two_factor_enabled) {
+        const challengeToken = randomBytes(32).toString("hex");
+        user.two_factor_challenge_hash = createHash("sha256").update(challengeToken).digest("hex");
+        user.two_factor_challenge_expires_at = new Date(Date.now() + 5 * 60 * 1000);
+        await user.save();
+
+        return {
+            success: true as const,
+            requires_2fa: true as const,
+            challenge_token: challengeToken,
+        };
+    }
+
     const accessToken = generateAccessToken({
         id: userData.id,
         role: userData.role,
@@ -151,6 +165,7 @@ export const loginUser = async (input: LoginInput, ip_address: string, user_agen
 
     return {
         success: true as const,
+        requires_2fa: false as const,
         user: userData,
         accessToken,
         refreshToken,
@@ -320,6 +335,204 @@ export const deleteUserAccount = async (user_id: string, input: ConfirmPasswordI
     return {
         success: true as const,
         message: "Account deleted successfully",
+    };
+};
+
+export const setupTwoFactor = async (user_id: string) => {
+    const user = await User.findById(user_id).select("+two_factor_secret");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    if (user.two_factor_enabled) {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Two-factor authentication is already enabled",
+        };
+    }
+
+    const secret = generateTotpSecret();
+    user.two_factor_secret = secret;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Two-factor setup created successfully",
+        secret,
+        otp_uri: generateTotpUri(secret, user.email),
+    };
+};
+
+export const enableTwoFactor = async (user_id: string, input: EnableTwoFactorInput) => {
+    const user = await User.findById(user_id).select("+two_factor_secret");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    if (user.two_factor_enabled) {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Two-factor authentication is already enabled",
+        };
+    }
+
+    if (!user.two_factor_secret || !verifyTotp(user.two_factor_secret, input.otp)) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "Two-factor setup is missing or OTP is invalid",
+        };
+    }
+
+    user.two_factor_enabled = true;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Two-factor authentication enabled successfully",
+    };
+};
+
+export const verifyTwoFactorLogin = async (input: VerifyTwoFactorInput, ip_address: string, user_agent: string) => {
+    const challengeHash = createHash("sha256").update(input.challenge_token).digest("hex");
+    const user = await User.findOne({
+        two_factor_challenge_hash: challengeHash,
+        two_factor_challenge_expires_at: { $gt: new Date() },
+        two_factor_enabled: true,
+    }).select("+two_factor_secret");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Two-factor challenge is invalid or expired",
+        };
+    }
+
+    if (!user.two_factor_secret || !verifyTotp(user.two_factor_secret, input.otp)) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "OTP is invalid",
+        };
+    }
+
+    const userData = {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role as UserRole,
+        company_id: user.company_id?.toString() ?? null,
+    };
+
+    const accessToken = generateAccessToken({
+        id: userData.id,
+        role: userData.role,
+        company_id: userData.company_id,
+    });
+
+    if (!accessToken) {
+        return {
+            success: false as const,
+            statusCode: 500,
+            message: "JWT_SECRET is not configured",
+        };
+    }
+
+    const refreshToken = randomBytes(32).toString("hex");
+    const refreshTokenHash = createHash("sha256").update(refreshToken).digest("hex");
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRES_IN_DAYS * 24 * 60 * 60 * 1000);
+
+    await AuthSession.create({
+        user_id: user._id,
+        refresh_token_hash: refreshTokenHash,
+        expires_at: expiresAt,
+        revoked_at: null,
+        ip_address,
+        user_agent,
+    });
+
+    user.two_factor_challenge_hash = null;
+    user.two_factor_challenge_expires_at = null;
+    await user.save();
+
+    await AuditLog.create({
+        actor_id: userData.id,
+        action: "login",
+        resource_type: "auth",
+        resource_id: userData.id,
+        ip_address,
+        details: {
+            email: userData.email,
+            role: userData.role,
+            two_factor: true,
+        },
+    });
+
+    return {
+        success: true as const,
+        user: userData,
+        accessToken,
+        refreshToken,
+    };
+};
+
+export const disableTwoFactor = async (user_id: string, input: DisableTwoFactorInput) => {
+    const user = await User.findById(user_id).select("+password +two_factor_secret");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    if (!user.two_factor_enabled) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "Two-factor authentication is not enabled",
+        };
+    }
+
+    if (!await bcrypt.compare(input.password, user.password)) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Password is incorrect",
+        };
+    }
+
+    if (!user.two_factor_secret || !verifyTotp(user.two_factor_secret, input.otp)) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "OTP is invalid",
+        };
+    }
+
+    user.two_factor_enabled = false;
+    user.two_factor_secret = null;
+    user.two_factor_challenge_hash = null;
+    user.two_factor_challenge_expires_at = null;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Two-factor authentication disabled successfully",
     };
 };
 

@@ -5,6 +5,7 @@ export const MONGODB_URI = process.env.MONGODB_URI;
 export const JWT_SECRET = process.env.JWT_SECRET;
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "1d";
 export const REFRESH_TOKEN_EXPIRES_IN_DAYS = 7;
+export const BASE_32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";;
 
 export const USER_ROLES = ["super-admin", "admin", "recruiter", "candidate"] as const;
 export const EMPLOYMENT_TYPES = ["full-time", "part-time", "contract", "internship", "temporary",] as const;

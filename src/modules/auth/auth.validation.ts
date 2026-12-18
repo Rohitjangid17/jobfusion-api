@@ -33,6 +33,20 @@ export const refreshTokenSchema = z.object({
     refresh_token: z.string().length(64, "Please enter a valid refresh token"),
 }).strict();
 
+export const enableTwoFactorSchema = z.object({
+    otp: z.string().regex(/^\d{6}$/, "OTP must be 6 digits"),
+}).strict();
+
+export const verifyTwoFactorSchema = z.object({
+    challenge_token: z.string().length(64, "Please enter a valid challenge token"),
+    otp: z.string().regex(/^\d{6}$/, "OTP must be 6 digits"),
+}).strict();
+
+export const disableTwoFactorSchema = z.object({
+    password: z.string().min(1, "Password is required"),
+    otp: z.string().regex(/^\d{6}$/, "OTP must be 6 digits"),
+}).strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
@@ -40,3 +54,6 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ConfirmPasswordInput = z.infer<typeof confirmPasswordSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
+export type EnableTwoFactorInput = z.infer<typeof enableTwoFactorSchema>;
+export type VerifyTwoFactorInput = z.infer<typeof verifyTwoFactorSchema>;
+export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
