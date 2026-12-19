@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, disableTwoFactor, enableTwoFactor, getAuthDeviceList, getAuthSessionList, getCurrentUser, getEmailVerificationStatus, loginUser, logoutAuthSession, refreshAuthSession, registerUser, resetUserPassword, revokeAuthSession, revokeAuthDevice, revokeOtherAuthDevices, sendEmailVerification, setupTwoFactor, trustAuthDevice, verifyTwoFactorLogin, verifyUserEmail } from "./auth.service.ts";
+import { changeUserPassword, createPasswordReset, deactivateUserAccount, deleteUserAccount, disableTwoFactor, enableTwoFactor, getAuthDeviceList, getAuthSessionList, getCurrentUser, getEmailChangeStatusByUserId, getEmailVerificationStatus, loginUser, logoutAuthSession, refreshAuthSession, registerUser, requestEmailChange, resetUserPassword, revokeAuthSession, revokeAuthDevice, revokeOtherAuthDevices, sendEmailVerification, setupTwoFactor, trustAuthDevice, verifiedEmailChange, verifyTwoFactorLogin, verifyUserEmail } from "./auth.service.ts";
 import type { AuthenticatedRequest } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyEmailInput, VerifyTwoFactorInput } from "./auth.validation.ts";
+import type { ChangeEmailInput, ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyEmailChangeInput, VerifyEmailInput, VerifyTwoFactorInput, } from "./auth.validation.ts";
 import { normalizeIpAddress } from "../../shared/utils/index.ts";
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -341,6 +341,67 @@ export const getVerificationStatus = async ( req: Request, res: Response, next: 
     try {
         const { id: userId } = (req as AuthenticatedRequest).user;
         const result = await getEmailVerificationStatus(userId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { status: result.status },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const changeEmail = async ( req: Request, res: Response, next: NextFunction ): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const input: ChangeEmailInput = req.body;
+        const result = await requestEmailChange(userId, input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { change_token: result.change_token },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const verifyEmailChange = async ( req: Request, res: Response, next: NextFunction ): Promise<void> => {
+    try {
+        const input: VerifyEmailChangeInput = req.body;
+        const result = await verifiedEmailChange(input);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { email: result.email },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getEmailChangeStatus = async ( req: Request, res: Response, next: NextFunction ): Promise<void> => {
+    try {
+        const { id: userId } = (req as AuthenticatedRequest).user;
+        const result = await getEmailChangeStatusByUserId(userId);
 
         if (!result.success) {
             res.status(result.statusCode).json({ success: false, message: result.message });

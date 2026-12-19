@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import User from "./auth.model.ts";
 import AuthSession from "./auth-session.model.ts";
 import type { AuthDeviceResponse, AuthSessionResponse, UserRole } from "./auth.types.ts";
-import type { ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyEmailInput, VerifyTwoFactorInput } from "./auth.validation.ts";
+import type { ChangeEmailInput, ChangePasswordInput, ConfirmPasswordInput, DisableTwoFactorInput, EnableTwoFactorInput, ForgotPasswordInput, LoginInput, RefreshTokenInput, RegisterInput, ResetPasswordInput, VerifyEmailChangeInput, VerifyEmailInput, VerifyTwoFactorInput } from "./auth.validation.ts";
 import AuditLog from "../audit-logs/audit-logs.model.ts";
 import { generateAccessToken, generateTotpSecret, generateTotpUri, verifyTotp } from "../../shared/utils/index.ts";
 import { REFRESH_TOKEN_EXPIRES_IN_DAYS } from "../../shared/constants/index.ts";
@@ -879,6 +879,113 @@ export const getEmailVerificationStatus = async (user_id: string) => {
         status: {
             email: user.email,
             email_verified: user.email_verified,
+        },
+    };
+};
+
+export const requestEmailChange = async (user_id: string, input: ChangeEmailInput) => {
+    const user = await User.findById(user_id).select("+password +pending_email +email_change_token_hash +email_change_expires_at");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    if (!await bcrypt.compare(input.password, user.password)) {
+        return {
+            success: false as const,
+            statusCode: 401,
+            message: "Password is incorrect",
+        };
+    }
+
+    if (input.new_email === user.email) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "New email must be different from the current email",
+        };
+    }
+
+    if (await User.exists({ email: input.new_email })) {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "An account with this email already exists",
+        };
+    }
+
+    const changeToken = randomBytes(32).toString("hex");
+    user.pending_email = input.new_email;
+    user.email_change_token_hash = createHash("sha256").update(changeToken).digest("hex");
+    user.email_change_expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Email change verification token generated successfully",
+        change_token: changeToken,
+    };
+};
+
+export const verifiedEmailChange = async (input: VerifyEmailChangeInput) => {
+    const changeTokenHash = createHash("sha256").update(input.change_token).digest("hex");
+    const user = await User.findOne({
+        email_change_token_hash: changeTokenHash,
+        email_change_expires_at: { $gt: new Date() },
+    }).select("+pending_email");
+
+    if (!user || !user.is_active || !user.pending_email) {
+        return {
+            success: false as const,
+            statusCode: 400,
+            message: "Email change token is invalid or expired",
+        };
+    }
+
+    if (await User.exists({ email: user.pending_email })) {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "An account with this email already exists",
+        };
+    }
+
+    user.email = user.pending_email;
+    user.email_verified = true;
+    user.pending_email = null;
+    user.email_change_token_hash = null;
+    user.email_change_expires_at = null;
+    await user.save();
+
+    return {
+        success: true as const,
+        message: "Email changed successfully",
+        email: user.email,
+    };
+};
+
+export const getEmailChangeStatusByUserId = async (user_id: string) => {
+    const user = await User.findById(user_id).select("email +pending_email +email_change_expires_at");
+
+    if (!user || !user.is_active) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "User not found or inactive",
+        };
+    }
+
+    return {
+        success: true as const,
+        message: "Email change status fetched successfully",
+        status: {
+            current_email: user.email,
+            pending_email: user.pending_email ?? null,
+            pending_email_expires_at: user.email_change_expires_at ?? null,
         },
     };
 };

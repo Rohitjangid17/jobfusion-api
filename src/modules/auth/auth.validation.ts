@@ -51,6 +51,15 @@ export const verifyEmailSchema = z.object({
     verification_token: z.string().length(64, "Please enter a valid verification token"),
 }).strict();
 
+export const changeEmailSchema = z.object({
+    password: z.string().min(1, "Password is required"),
+    new_email: z.string().trim().email("Please enter a valid email address").toLowerCase(),
+}).strict();
+
+export const verifyEmailChangeSchema = z.object({
+    change_token: z.string().length(64, "Please enter a valid email change token"),
+}).strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
@@ -62,3 +71,5 @@ export type EnableTwoFactorInput = z.infer<typeof enableTwoFactorSchema>;
 export type VerifyTwoFactorInput = z.infer<typeof verifyTwoFactorSchema>;
 export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;
+export type VerifyEmailChangeInput = z.infer<typeof verifyEmailChangeSchema>;

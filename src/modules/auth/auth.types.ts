@@ -44,3 +44,9 @@ export interface EmailVerificationStatus {
     email: string;
     email_verified: boolean;
 }
+
+export interface EmailChangeStatus {
+    current_email: string;
+    pending_email: string | null;
+    pending_email_expires_at: Date | null;
+}

@@ -5,6 +5,12 @@ export const MONGODB_URI = process.env.MONGODB_URI;
 export const JWT_SECRET = process.env.JWT_SECRET;
 export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "1d";
 export const REFRESH_TOKEN_EXPIRES_IN_DAYS = 7;
+export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+export const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+export const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
+export const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID;
+export const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET;
+export const GITHUB_REDIRECT_URI = process.env.GITHUB_REDIRECT_URI;
 export const BASE_32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";;
 
 export const USER_ROLES = ["super-admin", "admin", "recruiter", "candidate"] as const;

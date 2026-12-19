@@ -66,11 +66,33 @@ const userSchema = new Schema(
             default: null,
             select: false,
         },
+        pending_email: {
+            type: String,
+            default: null,
+            lowercase: true,
+            trim: true,
+            select: false,
+        },
+        email_change_token_hash: {
+            type: String,
+            default: null,
+            select: false,
+        },
+        email_change_expires_at: {
+            type: Date,
+            default: null,
+            select: false,
+        },
         role: {
             type: String,
             required: true,
             enum: USER_ROLES,
             default: "candidate",
+        },
+        custom_role_id: {
+            type: Schema.Types.ObjectId,
+            ref: "Role",
+            default: null,
         },
         company_id: {
             type: Schema.Types.ObjectId,
