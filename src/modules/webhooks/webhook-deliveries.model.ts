@@ -1,5 +1,5 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
-import { WEBHOOK_EVENTS } from "./webhooks.constants.ts";
+import { WEBHOOK_EVENTS } from "../../shared/constants/index.ts";
 
 const webhookDeliverySchema = new Schema(
     {
