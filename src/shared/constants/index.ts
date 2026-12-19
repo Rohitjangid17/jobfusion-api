@@ -24,3 +24,6 @@ export const ONBOARDING_STATUSES = ["in_progress", "completed"] as const;
 export const NOTIFICATION_RESOURCE_TYPES = ["application", "interview", "offer", "onboarding", "job",] as const;
 export const AUDIT_ACTIONS = ["create", "update", "delete", "login", "logout", "read",] as const;
 export const AUDIT_RESOURCE_TYPES = ["auth", "user", "company", "job", "application", "interview", "offer", "onboarding", "notification", "report", "saved-job", "job-alert", "dashboard", "audit-log",] as const;
+export const API_KEY_SCOPES = ["jobs.read", "jobs.write", "applications.read", "applications.write", "reports.read", "audit_logs.read",] as const;
+export const PERMISSIONS = ["users.read", "users.write", "companies.read", "companies.write", "jobs.read", "jobs.write", "applications.read", "applications.write", "interviews.read", "interviews.write", "offers.read", "offers.write", "reports.read", "audit_logs.read", "roles.manage"] as const;
+export const WEBHOOK_EVENTS = ["application.created", "application.updated", "interview.scheduled", "offer.sent", "offer.accepted", "job.created", "job.updated",] as const;
