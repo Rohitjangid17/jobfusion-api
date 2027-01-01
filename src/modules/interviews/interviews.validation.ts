@@ -38,3 +38,8 @@ export const bookInterviewSlotSchema = z.object({
     duration_minutes: z.number().int().min(15).max(240),
     meeting_url: z.string().trim().url().max(2048).optional(),
 }).strict();
+
+export const createInterviewMeetingSchema = z.object({
+    provider: z.enum(["internal", "jitsi", "custom"]).default("jitsi"),
+    meeting_url: z.string().trim().url().max(2048).optional(),
+}).strict();

@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.types.ts";
-import type { BookInterviewSlotInput, CreateInterviewInput, InterviewActor, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
+import type { BookInterviewSlotInput, CreateInterviewInput, CreateInterviewMeetingInput, InterviewActor, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
 import { sendValidationError } from "../../middleware/validate-request.middleware.ts";
-import { getAvailableInterviewSlotsSchema } from "./interviews.validation.ts";
-import { cancelInterviewById, bookInterviewSlot, createNewInterview, getAvailableSlotsForApplication, getSingleInterviewById, getInterviewList, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
+import { getAvailableInterviewSlotsSchema, createInterviewMeetingSchema } from "./interviews.validation.ts";
+import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, getAvailableSlotsForApplication, getInterviewMeeting, getSingleInterviewById, getInterviewList, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
 
 export const getAvailableSlots = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -28,6 +28,88 @@ export const getAvailableSlots = async (req: Request, res: Response, next: NextF
                 slots: result.slots,
                 total: result.total,
             },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const createMeeting = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const inputResult = createInterviewMeetingSchema.safeParse(req.body);
+        if (!inputResult.success) {
+            sendValidationError(res, inputResult.error);
+            return;
+        }
+
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await createInterviewMeeting(req.params.interviewId as string, inputResult.data as CreateInterviewMeetingInput, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(201).json({
+            success: true,
+            message: "Interview meeting created successfully",
+            data: { meeting: result.meeting },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getMeeting = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await getInterviewMeeting(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Interview meeting fetched successfully",
+            data: { meeting: result.meeting },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteMeeting = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await deleteInterviewMeeting(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getMeetingToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await createInterviewJoinToken(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Interview meeting join token generated successfully",
+            data: { join: result.join },
         });
     } catch (error) {
         next(error);

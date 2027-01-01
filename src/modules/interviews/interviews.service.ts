@@ -1,10 +1,13 @@
 import mongoose from "mongoose";
+import jwt from "jsonwebtoken";
+import { randomBytes } from "crypto";
+import { JWT_SECRET } from "../../shared/constants/index.ts";
 import Application from "../applications/applications.model.ts";
 import Job from "../jobs/jobs.model.ts";
 import Notification from "../notifications/notifications.model.ts";
 import Interview from "./interviews.model.ts";
 import InterviewAvailability from "../interview-availability/interview-availability.model.ts";
-import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput } from "./interviews.types.ts";
+import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput } from "./interviews.types.ts";
 import User from "../auth/auth.model.ts";
 
 const getAccessibleInterview = async (interview_id: string, actor: InterviewActor) => {
@@ -39,6 +42,236 @@ const getAccessibleInterview = async (interview_id: string, actor: InterviewActo
     }
 
     return { interview, application };
+};
+
+export const createInterviewMeeting = async (interview_id: string, input: CreateInterviewMeetingInput, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (actor.role !== "admin" && actor.role !== "recruiter") {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "You are not authorized to create this meeting",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (result.interview.status !== "scheduled") {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Meeting can only be created for a scheduled interview",
+        };
+    }
+
+    if (result.interview.meeting_status === "created" || result.interview.meeting_status === "active") {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Interview meeting already exists",
+        };
+    }
+
+    const meetingId = randomBytes(12).toString("hex");
+    const meetingUrl = input.meeting_url ?? (input.provider === "internal" ? `/video-interviews/${meetingId}` : `https://meet.jit.si/jobfusion-${meetingId}`);
+
+    result.interview.meeting_provider = input.provider;
+    result.interview.meeting_id = meetingId;
+    result.interview.meeting_url = meetingUrl;
+    result.interview.meeting_status = "created";
+    await result.interview.save();
+
+    await Notification.create({
+        recipient_id: result.application.candidate_id,
+        title: "Interview meeting created",
+        message: "Your interview meeting link is now available.",
+        resource_type: "interview",
+        resource_id: result.interview._id,
+        read_at: null,
+    });
+
+    return {
+        success: true as const,
+        meeting: {
+            id: meetingId,
+            provider: result.interview.meeting_provider,
+            url: meetingUrl,
+            status: result.interview.meeting_status,
+            scheduled_at: result.interview.scheduled_at,
+            expires_at: new Date(
+                result.interview.scheduled_at.getTime() +
+                result.interview.duration_minutes * 60 * 1000
+            ),
+        },
+    };
+};
+
+export const getInterviewMeeting = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (!result.interview.meeting_id || !result.interview.meeting_url) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview meeting not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        meeting: {
+            id: result.interview.meeting_id,
+            provider: result.interview.meeting_provider,
+            url: result.interview.meeting_url,
+            status: result.interview.meeting_status,
+            scheduled_at: result.interview.scheduled_at,
+            expires_at: new Date(
+                result.interview.scheduled_at.getTime() +
+                result.interview.duration_minutes * 60 * 1000
+            ),
+        },
+    };
+};
+
+export const deleteInterviewMeeting = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (actor.role !== "admin" && actor.role !== "recruiter") {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "You are not authorized to delete this meeting",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (!result.interview.meeting_id) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview meeting not found",
+        };
+    }
+
+    result.interview.meeting_status = "cancelled";
+    result.interview.meeting_url = null;
+    result.interview.meeting_id = null;
+    await result.interview.save();
+
+    return {
+        success: true as const,
+        message: "Interview meeting deleted successfully",
+    };
+};
+
+export const createInterviewJoinToken = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (!JWT_SECRET) {
+        return {
+            success: false as const,
+            statusCode: 500,
+            message: "JWT_SECRET is not configured",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (!result.interview.meeting_id || !result.interview.meeting_url) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview meeting not found",
+        };
+    }
+
+    if (result.interview.status !== "scheduled") {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Interview meeting is not available",
+        };
+    }
+
+    const expiresAt = new Date(result.interview.scheduled_at.getTime() + result.interview.duration_minutes * 60 * 1000);
+    const joinToken = jwt.sign(
+        {
+            purpose: "interview_join",
+            interview_id: result.interview._id.toString(),
+            user_id: actor.id,
+            role: actor.role,
+        },
+        JWT_SECRET,
+        {
+            algorithm: "HS256",
+            expiresIn: Math.max(60, Math.floor((expiresAt.getTime() - Date.now()) / 1000))
+        }
+    );
+
+    return {
+        success: true as const,
+        join: {
+            token: joinToken,
+            meeting_url: result.interview.meeting_url,
+            expires_at: expiresAt,
+        },
+    };
 };
 
 export const createNewInterview = async (input: CreateInterviewInput, actor: InterviewActor) => {

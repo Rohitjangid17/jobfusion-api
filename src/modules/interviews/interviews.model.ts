@@ -28,6 +28,20 @@ const interviewSchema = new Schema(
             trim: true,
             maxlength: 2048,
         },
+        meeting_provider: {
+            type: String,
+            enum: ["internal", "jitsi", "custom"],
+            default: "jitsi",
+        },
+        meeting_id: {
+            type: String,
+            trim: true,
+            maxlength: 255,
+        },
+        meeting_status: {
+            type: String,
+            enum: ["created", "active", "ended", "cancelled"],
+        },
         status: {
             type: String,
             enum: INTERVIEW_STATUSES,

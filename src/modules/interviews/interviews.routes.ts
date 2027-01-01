@@ -2,8 +2,8 @@ import { Router } from "express";
 import authenticate from "../../middleware/authenticate.middleware.ts";
 import authorize from "../../middleware/authorize.middleware.ts";
 import validateRequest from "../../middleware/validate-request.middleware.ts";
-import { bookInterview, cancelInterview, createInterview, getAvailableSlots, getInterviewById, getInterviews, submitInterviewFeedback, updateInterview, } from "./interviews.controller.ts";
-import { bookInterviewSlotSchema, createInterviewSchema, submitInterviewFeedbackSchema, updateInterviewSchema, } from "./interviews.validation.ts";
+import { bookInterview, cancelInterview, createInterview, createMeeting, deleteMeeting, getAvailableSlots, getInterviewById, getInterviews, getMeeting, getMeetingToken, submitInterviewFeedback, updateInterview } from "./interviews.controller.ts";
+import { bookInterviewSlotSchema, createInterviewMeetingSchema, createInterviewSchema, submitInterviewFeedbackSchema, updateInterviewSchema } from "./interviews.validation.ts";
 
 const router = Router();
 
@@ -11,6 +11,10 @@ router.use(authenticate);
 
 router.get("/available-slots", authorize("admin", "recruiter", "candidate"), getAvailableSlots);
 router.post("/book-slot", authorize("candidate"), validateRequest(bookInterviewSlotSchema), bookInterview);
+router.post("/:interviewId/meeting", authorize("admin", "recruiter"), validateRequest(createInterviewMeetingSchema), createMeeting);
+router.get("/:interviewId/meeting", authorize("admin", "recruiter", "candidate"), getMeeting);
+router.delete("/:interviewId/meeting", authorize("admin", "recruiter"), deleteMeeting);
+router.post("/:interviewId/meeting-token", authorize("admin", "recruiter", "candidate"), getMeetingToken);
 router.post("/", authorize("admin", "recruiter"), validateRequest(createInterviewSchema), createInterview);
 router.get("/", authorize("admin", "recruiter", "candidate"), getInterviews);
 router.get("/:interviewId", authorize("admin", "recruiter", "candidate"), getInterviewById);
