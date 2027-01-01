@@ -9,6 +9,8 @@ import Interview from "./interviews.model.ts";
 import InterviewAvailability from "../interview-availability/interview-availability.model.ts";
 import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput } from "./interviews.types.ts";
 import User from "../auth/auth.model.ts";
+import InterviewReminder from "./interview-reminders.model.ts";
+import type { SetInterviewReminderInput } from "./interviews.validation.ts";
 
 const getAccessibleInterview = async (interview_id: string, actor: InterviewActor) => {
     const interview = await Interview.findById(interview_id);
@@ -42,6 +44,137 @@ const getAccessibleInterview = async (interview_id: string, actor: InterviewActo
     }
 
     return { interview, application };
+};
+
+export const setInterviewReminder = async (interview_id: string, input: SetInterviewReminderInput, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (result.interview.status !== "scheduled") {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Reminder can only be set for a scheduled interview",
+        };
+    }
+
+    const reminder = await InterviewReminder.findOneAndUpdate(
+        { interview_id: result.interview._id, user_id: actor.id },
+        {
+            $set: { minutes_before: input.minutes_before },
+        },
+        { upsert: true, new: true, runValidators: true }
+    );
+
+    return {
+        success: true as const,
+        message: "Interview reminder updated successfully",
+        reminder: {
+            id: reminder._id.toString(),
+            interview_id: reminder.interview_id.toString(),
+            minutes_before: reminder.minutes_before,
+            reminder_at: new Date(
+                result.interview.scheduled_at.getTime() - reminder.minutes_before * 60 * 1000
+            ),
+        },
+    };
+};
+
+export const getUpcomingInterviewReminders = async (actor: InterviewActor) => {
+    const reminders = await InterviewReminder.find({ user_id: actor.id });
+    const interviewIds = reminders.map((reminder) => reminder.interview_id);
+    const interviews = await Interview.find({
+        _id: { $in: interviewIds },
+        status: "scheduled",
+        scheduled_at: { $gte: new Date() },
+    }).sort({ scheduled_at: 1, _id: 1 });
+
+    const reminderByInterviewId = new Map(
+        reminders.map((reminder) => [reminder.interview_id.toString(), reminder])
+    );
+
+    return {
+        success: true as const,
+        message: "Upcoming interview reminders fetched successfully",
+        reminders: interviews.map((interview) => {
+            const reminder = reminderByInterviewId.get(interview._id.toString());
+            return {
+                interview_id: interview._id.toString(),
+                scheduled_at: interview.scheduled_at,
+                minutes_before: reminder?.minutes_before ?? 60,
+                reminder_at: new Date(
+                    interview.scheduled_at.getTime() -
+                    (reminder?.minutes_before ?? 60) * 60 * 1000
+                ),
+            };
+        }),
+        total: interviews.length,
+    };
+};
+
+export const sendInterviewReminder = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (result.interview.status !== "scheduled") {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Reminder can only be sent for a scheduled interview",
+        };
+    }
+
+    const reminder = await InterviewReminder.findOneAndUpdate(
+        { interview_id: result.interview._id, user_id: actor.id },
+        { $set: { sent_at: new Date() } },
+        { upsert: true, new: true, runValidators: true }
+    );
+
+    await Notification.create({
+        recipient_id: actor.id,
+        title: "Interview reminder",
+        message: `Your interview is scheduled for ${result.interview.scheduled_at.toISOString()}.`,
+        resource_type: "interview",
+        resource_id: result.interview._id,
+        read_at: null,
+    });
+
+    return {
+        success: true as const,
+        message: "Interview reminder sent successfully",
+        reminder: {
+            id: reminder._id.toString(),
+            sent_at: reminder.sent_at ?? new Date(),
+        },
+    };
 };
 
 export const createInterviewMeeting = async (interview_id: string, input: CreateInterviewMeetingInput, actor: InterviewActor) => {

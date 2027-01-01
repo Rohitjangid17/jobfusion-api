@@ -39,6 +39,12 @@ export const bookInterviewSlotSchema = z.object({
     meeting_url: z.string().trim().url().max(2048).optional(),
 }).strict();
 
+export const setInterviewReminderSchema = z.object({
+    minutes_before: z.enum(["15", "30", "60", "1440"]).transform(Number).pipe(
+        z.number().refine((value) => [15, 30, 60, 1440].includes(value))
+    ),
+}).strict();
+
 export const createInterviewMeetingSchema = z.object({
     provider: z.enum(["internal", "jitsi", "custom"]).default("jitsi"),
     meeting_url: z.string().trim().url().max(2048).optional(),

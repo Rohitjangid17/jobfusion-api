@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.types.ts";
-import type { BookInterviewSlotInput, CreateInterviewInput, CreateInterviewMeetingInput, InterviewActor, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
+import type { BookInterviewSlotInput, CreateInterviewInput, CreateInterviewMeetingInput, InterviewActor, SetInterviewReminderInput, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
 import { sendValidationError } from "../../middleware/validate-request.middleware.ts";
-import { getAvailableInterviewSlotsSchema, createInterviewMeetingSchema } from "./interviews.validation.ts";
-import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, getAvailableSlotsForApplication, getInterviewMeeting, getSingleInterviewById, getInterviewList, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
+import { getAvailableInterviewSlotsSchema, createInterviewMeetingSchema, setInterviewReminderSchema } from "./interviews.validation.ts";
+import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, getAvailableSlotsForApplication, getInterviewMeeting, getUpcomingInterviewReminders, getSingleInterviewById, getInterviewList, sendInterviewReminder, setInterviewReminder, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
 
 export const getAvailableSlots = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -28,6 +28,70 @@ export const getAvailableSlots = async (req: Request, res: Response, next: NextF
                 slots: result.slots,
                 total: result.total,
             },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const setReminder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const inputResult = setInterviewReminderSchema.safeParse(req.body);
+        if (!inputResult.success) {
+            sendValidationError(res, inputResult.error);
+            return;
+        }
+
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await setInterviewReminder(req.params.interviewId as string, inputResult.data as SetInterviewReminderInput, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { reminder: result.reminder },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getUpcomingReminders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await getUpcomingInterviewReminders(actor);
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: {
+                reminders: result.reminders,
+                total: result.total,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const sendReminder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await sendInterviewReminder(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { reminder: result.reminder },
         });
     } catch (error) {
         next(error);
