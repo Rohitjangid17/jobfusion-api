@@ -26,6 +26,7 @@ import mediaRoutes from "../modules/media/media.routes.ts";
 import notificationPreferencesRoutes from "../modules/notification-preferences/notification-preferences.routes.ts";
 import messageRoutes from "../modules/messages/messages.routes.ts";
 import interviewAvailabilityRoutes from "../modules/interview-availability/interview-availability.routes.ts";
+import resumeScreeningRoutes from "../modules/resume-screening/resume-screening.routes.ts";
 
 export const apiRoutes = Router();
 
@@ -56,3 +57,4 @@ apiRoutes.use("/media", mediaRoutes);
 apiRoutes.use("/notification-preferences", notificationPreferencesRoutes);
 apiRoutes.use("/messages", messageRoutes);
 apiRoutes.use("/interview-availability", interviewAvailabilityRoutes);
+apiRoutes.use("/", resumeScreeningRoutes);
