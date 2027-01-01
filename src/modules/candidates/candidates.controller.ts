@@ -2,6 +2,27 @@ import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.types.ts";
 import type { CandidateActor, UpdateCandidateProfileInput } from "./candidates.types.ts";
 import { deactivateCandidate, getSingleCandidateById, getCandidateList, getCandidateProfileById, updateCandidateProfileById } from "./candidates.service.ts";
+import { getCandidateMatchSummary } from "../jobs/jobs.service.ts";
+
+export const getMyCandidateMatchSummary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { id: candidateId } = (req as AuthenticatedRequest).user;
+        const result = await getCandidateMatchSummary(candidateId);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { summary: result.summary },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
 
 export const getCandidates = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

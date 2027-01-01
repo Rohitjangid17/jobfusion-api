@@ -3,6 +3,7 @@ import Company from "../companies/companies.model.ts";
 import User from "../auth/auth.model.ts";
 import Application from "../applications/applications.model.ts";
 import Job from "./jobs.model.ts";
+import JobMatchExplanation from "./job-match-explanation.model.ts";
 import type { CreateJobInput, JobActor, JobFilter, JobListQuery, JobResponse, RecommendedJobResponse, UpdateJobInput } from "./jobs.types.ts";
 import { notifyMatchingJobAlerts } from "../job-alerts/job-alerts.service.ts";
 
@@ -226,6 +227,147 @@ export const getJobRecommendations = async (candidate_id: string) => {
         message: "Recommended jobs fetched successfully",
         jobs: recommendedJobs,
         total: recommendedJobs.length
+    };
+};
+
+export const getJobMatchExplanation = async (candidate_id: string, job_id: string, regenerate: boolean = false) => {
+    if (!mongoose.isValidObjectId(job_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Job not found",
+        };
+    }
+
+    const [candidate, job] = await Promise.all([
+        User.findOne({ _id: candidate_id, role: "candidate", is_active: true }).select("name skills location"),
+        Job.findOne({ _id: job_id, status: "open" }),
+    ]);
+
+    if (!candidate) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Candidate profile not found",
+        };
+    }
+
+    if (!job) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Open job not found",
+        };
+    }
+
+    const company = await Company.findOne({ _id: job.company_id, is_active: true });
+    if (!company) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Open job not found",
+        };
+    }
+
+    if (!regenerate) {
+        const savedExplanation = await JobMatchExplanation.findOne({
+            candidate_id,
+            job_id,
+        });
+        if (savedExplanation) {
+            return {
+                success: true as const,
+                message: "Job match explanation fetched successfully",
+                explanation: {
+                    job_id: savedExplanation.job_id.toString(),
+                    job_title: job.title,
+                    match_score: savedExplanation.match_score,
+                    matched_skills: savedExplanation.matched_skills,
+                    missing_skills: savedExplanation.missing_skills,
+                    strengths: savedExplanation.strengths,
+                    gaps: savedExplanation.gaps,
+                    location_match: savedExplanation.location_match,
+                    explanation: savedExplanation.explanation,
+                },
+            };
+        }
+    }
+
+    const candidateSkills = [...new Set((candidate.skills ?? []).map((skill) => skill.trim()).filter(Boolean))];
+    const candidateLocation = candidate.location?.trim() ?? "";
+    const normalizedCandidateSkills = candidateSkills.map((skill) => skill.toLocaleLowerCase());
+    const jobSkills = [...new Set(job.skills.map((skill) => skill.trim()).filter(Boolean))];
+
+    const matchedSkills = jobSkills.filter((skill) => normalizedCandidateSkills.includes(skill.toLocaleLowerCase()));
+    const missingSkills = jobSkills.filter((skill) => !normalizedCandidateSkills.includes(skill.toLocaleLowerCase()));
+    const locationMatch = Boolean(candidateLocation && job.location.toLocaleLowerCase().includes(candidateLocation.toLocaleLowerCase()));
+    const skillScore = jobSkills.length > 0 ? matchedSkills.length / jobSkills.length : (candidateSkills.length > 0 ? 1 : 0);
+    const matchScore = Math.round(skillScore * (candidateLocation ? 80 : 100) + (locationMatch ? 20 : 0));
+
+    const strengths = matchedSkills.length > 0 ? [`Matches ${matchedSkills.length} required skill(s): ${matchedSkills.join(", ")}`] : ["Profile does not match any listed required skills"];
+    const gaps = missingSkills.length > 0 ? [`Improve or add ${missingSkills.length} missing skill(s): ${missingSkills.join(", ")}`] : ["No required skill gaps found"];
+
+    if (locationMatch) {
+        strengths.push(`Location matches: ${job.location}`);
+    } else if (candidateLocation) {
+        gaps.push(`Job location differs from profile location: ${candidateLocation}`);
+    } else {
+        gaps.push("Add a profile location for a stronger location match");
+    }
+
+    const explanation = matchedSkills.length > 0 ? `You match ${matchedSkills.length} of ${jobSkills.length} required skill(s).` : "Your profile does not currently match the job's listed skills.";
+
+    const savedExplanation = await JobMatchExplanation.findOneAndUpdate({ candidate_id, job_id }, {
+        $set: {
+            match_score: matchScore,
+            matched_skills: matchedSkills,
+            missing_skills: missingSkills,
+            strengths,
+            gaps,
+            location_match: locationMatch,
+            explanation,
+        },
+    }, { upsert: true, new: true, runValidators: true });
+
+    return {
+        success: true as const,
+        message: regenerate ? "Job match explanation regenerated successfully" : "Job match explanation fetched successfully",
+        explanation: {
+            id: savedExplanation._id.toString(),
+            job_id: job._id.toString(),
+            job_title: job.title,
+            match_score: savedExplanation.match_score,
+            matched_skills: savedExplanation.matched_skills,
+            missing_skills: savedExplanation.missing_skills,
+            strengths: savedExplanation.strengths,
+            gaps: savedExplanation.gaps,
+            location_match: savedExplanation.location_match,
+            explanation: savedExplanation.explanation,
+        },
+    };
+};
+
+export const getCandidateMatchSummary = async (candidate_id: string) => {
+    const recommendations = await getJobRecommendations(candidate_id);
+    if (!recommendations.success) {
+        return recommendations;
+    }
+
+    const topJobs = recommendations.jobs.slice(0, 5).map((job) => ({
+        job_id: job.id,
+        title: job.title,
+        match_score: job.match_score,
+        matched_skills: job.matched_skills,
+        location_match: job.location_match,
+    }));
+
+    return {
+        success: true as const,
+        message: "Candidate match summary fetched successfully",
+        summary: {
+            top_matches: topJobs,
+            total_recommended_jobs: recommendations.total,
+        },
     };
 };
 
