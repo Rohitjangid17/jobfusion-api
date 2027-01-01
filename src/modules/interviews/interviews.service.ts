@@ -7,10 +7,9 @@ import Job from "../jobs/jobs.model.ts";
 import Notification from "../notifications/notifications.model.ts";
 import Interview from "./interviews.model.ts";
 import InterviewAvailability from "../interview-availability/interview-availability.model.ts";
-import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput } from "./interviews.types.ts";
+import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput, SetInterviewReminderInput } from "./interviews.types.ts";
 import User from "../auth/auth.model.ts";
 import InterviewReminder from "./interview-reminders.model.ts";
-import type { SetInterviewReminderInput } from "./interviews.validation.ts";
 
 const getAccessibleInterview = async (interview_id: string, actor: InterviewActor) => {
     const interview = await Interview.findById(interview_id);
