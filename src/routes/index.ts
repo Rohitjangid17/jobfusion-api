@@ -28,6 +28,7 @@ import messageRoutes from "../modules/messages/messages.routes.ts";
 import interviewAvailabilityRoutes from "../modules/interview-availability/interview-availability.routes.ts";
 import resumeScreeningRoutes from "../modules/resume-screening/resume-screening.routes.ts";
 import assessmentRoutes from "../modules/assessments/assessments.routes.ts";
+import backgroundCheckRoutes from "../modules/background-checks/background-checks.routes.ts";
 
 export const apiRoutes = Router();
 
@@ -60,3 +61,4 @@ apiRoutes.use("/messages", messageRoutes);
 apiRoutes.use("/interview-availability", interviewAvailabilityRoutes);
 apiRoutes.use("/", resumeScreeningRoutes);
 apiRoutes.use("/assessments", assessmentRoutes);
+apiRoutes.use("/background-checks", backgroundCheckRoutes);
