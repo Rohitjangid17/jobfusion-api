@@ -1,14 +1,59 @@
 import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.types.ts";
-import type { CreateInterviewInput, InterviewActor, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
-import {
-    cancelInterviewById,
-    createNewInterview,
-    getSingleInterviewById,
-    getInterviewList,
-    submitInterviewFeedbackById,
-    updateInterviewById
-} from "./interviews.service.ts";
+import type { BookInterviewSlotInput, CreateInterviewInput, InterviewActor, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
+import { sendValidationError } from "../../middleware/validate-request.middleware.ts";
+import { getAvailableInterviewSlotsSchema } from "./interviews.validation.ts";
+import { cancelInterviewById, bookInterviewSlot, createNewInterview, getAvailableSlotsForApplication, getSingleInterviewById, getInterviewList, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
+
+export const getAvailableSlots = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const query = getAvailableInterviewSlotsSchema.safeParse(req.query);
+        if (!query.success) {
+            sendValidationError(res, query.error);
+            return;
+        }
+
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await getAvailableSlotsForApplication(query.data, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Available interview slots fetched successfully",
+            data: {
+                slots: result.slots,
+                total: result.total,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const bookInterview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const input: BookInterviewSlotInput = req.body;
+        const result = await bookInterviewSlot(input, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(201).json({
+            success: true,
+            message: "Interview booked successfully",
+            data: { interview: result.interview },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
 
 export const createInterview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

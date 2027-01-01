@@ -2,12 +2,14 @@ import type { Types } from "mongoose";
 import type { z } from "zod";
 import type { AuthenticatedUser } from "../auth/auth.types.ts";
 import type { InterviewDocument } from "./interviews.model.ts";
-import type { createInterviewSchema, submitInterviewFeedbackSchema, updateInterviewSchema, } from "./interviews.validation.ts";
+import type { createInterviewSchema, submitInterviewFeedbackSchema, updateInterviewSchema, getAvailableInterviewSlotsSchema, bookInterviewSlotSchema, } from "./interviews.validation.ts";
 
 export type InterviewActor = Pick<AuthenticatedUser, "id" | "role" | "company_id">;
 export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
 export type UpdateInterviewInput = z.infer<typeof updateInterviewSchema>;
 export type SubmitInterviewFeedbackInput = z.infer<typeof submitInterviewFeedbackSchema>;
+export type GetAvailableInterviewSlotsInput = z.infer<typeof getAvailableInterviewSlotsSchema>;
+export type BookInterviewSlotInput = z.infer<typeof bookInterviewSlotSchema>;
 
 export interface InterviewFilter {
     application_id?: | string | Types.ObjectId | { $in: Array<string | Types.ObjectId> };
@@ -22,10 +24,12 @@ export interface InterviewResponse {
     duration_minutes: number;
     meeting_url: string | null;
     status: InterviewDocument["status"];
-    feedback: {
-        rating: number | null;
-        comments: string | null;
-        recommendation: InterviewDocument["recommendation"] | null;
-        submitted_at: Date | null;
-    } | null;
+    feedback: Feedback | null;
+}
+
+export interface Feedback {
+    rating: number | null;
+    comments: string | null;
+    recommendation: InterviewDocument["recommendation"] | null;
+    submitted_at: Date | null;
 }

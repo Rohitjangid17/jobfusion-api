@@ -23,3 +23,18 @@ export const submitInterviewFeedbackSchema = z.object({
     comments: z.string().trim().max(5000).optional(),
     recommendation: z.enum(INTERVIEW_RECOMMENDATIONS),
 }).strict();
+
+export const getAvailableInterviewSlotsSchema = z.object({
+    application_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid application ID"),
+    interviewer_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid interviewer ID"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD"),
+}).strict();
+
+export const bookInterviewSlotSchema = z.object({
+    application_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid application ID"),
+    interviewer_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid interviewer ID"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD"),
+    start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must use HH:mm"),
+    duration_minutes: z.number().int().min(15).max(240),
+    meeting_url: z.string().trim().url().max(2048).optional(),
+}).strict();
