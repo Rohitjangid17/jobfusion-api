@@ -106,11 +106,51 @@ const submissionSchema = new Schema(
 submissionSchema.index({ assessment_id: 1, candidate_id: 1 }, { unique: true });
 submissionSchema.index({ assessment_id: 1, score: -1 });
 
+const invitationSchema = new Schema(
+    {
+        assessment_id: {
+            type: Schema.Types.ObjectId,
+            ref: "Assessment",
+            required: true,
+        },
+        candidate_id: {
+            type: Schema.Types.ObjectId,
+            ref: "User",
+            required: true,
+        },
+        invited_by: {
+            type: Schema.Types.ObjectId,
+            ref: "User",
+            required: true,
+        },
+        expires_at: {
+            type: Date,
+            required: true,
+        },
+        status: {
+            type: String,
+            enum: ["invited", "accepted", "cancelled", "expired"],
+            default: "invited",
+            required: true,
+        },
+        accepted_at: {
+            type: Date,
+        },
+    },
+    { timestamps: true }
+);
+
+invitationSchema.index({ assessment_id: 1, candidate_id: 1 }, { unique: true });
+invitationSchema.index({ candidate_id: 1, createdAt: -1 });
+invitationSchema.index({ expires_at: 1 });
+
 export type AssessmentDocument = InferSchemaType<typeof assessmentSchema>;
 export type AssessmentSubmissionDocument = InferSchemaType<typeof submissionSchema>;
+export type AssessmentInvitationDocument = InferSchemaType<typeof invitationSchema>;
 
 const Assessment = (mongoose.models.Assessment as Model<AssessmentDocument> | undefined) ?? mongoose.model<AssessmentDocument>("Assessment", assessmentSchema);
 
 export const AssessmentSubmission = (mongoose.models.AssessmentSubmission as Model<AssessmentSubmissionDocument> | undefined) ?? mongoose.model<AssessmentSubmissionDocument>("AssessmentSubmission", submissionSchema);
+export const AssessmentInvitation = (mongoose.models.AssessmentInvitation as Model<AssessmentInvitationDocument> | undefined) ?? mongoose.model<AssessmentInvitationDocument>("AssessmentInvitation", invitationSchema);
 
 export default Assessment;

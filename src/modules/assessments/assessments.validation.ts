@@ -19,5 +19,11 @@ export const submitAssessmentSchema = z.object({
     answers: z.array(z.number().int().min(0)).min(1).max(100),
 }).strict();
 
+export const inviteCandidateSchema = z.object({
+    candidate_id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Please enter a valid candidate ID"),
+    expires_at: z.string().datetime(),
+}).strict();
+
 export type CreateAssessmentInput = z.infer<typeof createAssessmentSchema>;
 export type SubmitAssessmentInput = z.infer<typeof submitAssessmentSchema>;
+export type InviteCandidateInput = z.infer<typeof inviteCandidateSchema>;
