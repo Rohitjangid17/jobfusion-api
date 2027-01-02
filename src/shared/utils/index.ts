@@ -104,3 +104,8 @@ export const verifyTotp = (secret: string, otp: string, now: number = Date.now()
     return false;
 };
 
+export const formatIcsDate = (date: Date): string => {
+    return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+};
+
+export const escapeIcsText = (value: string): string => value.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");

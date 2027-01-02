@@ -10,6 +10,7 @@ import InterviewAvailability from "../interview-availability/interview-availabil
 import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput, SetInterviewReminderInput } from "./interviews.types.ts";
 import User from "../auth/auth.model.ts";
 import InterviewReminder from "./interview-reminders.model.ts";
+import { escapeIcsText, formatIcsDate } from "../../shared/utils/index.ts";
 
 const getAccessibleInterview = async (interview_id: string, actor: InterviewActor) => {
     const interview = await Interview.findById(interview_id);
@@ -43,6 +44,102 @@ const getAccessibleInterview = async (interview_id: string, actor: InterviewActo
     }
 
     return { interview, application };
+};
+
+const createIcsCalendar = (interviews: Array<{ _id: mongoose.Types.ObjectId; scheduled_at: Date; duration_minutes: number; meeting_url?: string | null; status: string; }>, titlePrefix: string): string => {
+    const now = formatIcsDate(new Date());
+    const events = interviews.filter((interview) => interview.status === "scheduled").map((interview) => {
+        const end = new Date(interview.scheduled_at.getTime() + interview.duration_minutes * 60 * 1000);
+        const description = interview.meeting_url ? `Meeting URL: ${interview.meeting_url}` : "JobFusion interview";
+
+        return [
+            "BEGIN:VEVENT",
+            `UID:${interview._id.toString()}@jobfusion.local`,
+            `DTSTAMP:${now}`,
+            `DTSTART:${formatIcsDate(interview.scheduled_at)}`,
+            `DTEND:${formatIcsDate(end)}`,
+            `SUMMARY:${escapeIcsText(`${titlePrefix} Interview`)}`,
+            `DESCRIPTION:${escapeIcsText(description)}`,
+            ...(interview.meeting_url ? [`URL:${escapeIcsText(interview.meeting_url)}`] : []),
+            "STATUS:CONFIRMED",
+            "END:VEVENT",
+        ].join("\r\n");
+    });
+
+    return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//JobFusion//Interviews//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...events, "END:VCALENDAR",].join("\r\n");
+};
+
+export const getInterviewCalendar = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (result.interview.status !== "scheduled") {
+        return {
+            success: false as const,
+            statusCode: 409,
+            message: "Calendar export is only available for scheduled interviews",
+        };
+    }
+
+    const calendar = createIcsCalendar([result.interview], "JobFusion");
+    return {
+        success: true as const,
+        filename: `interview-${result.interview._id.toString()}.ics`,
+        calendar,
+    };
+};
+
+export const getInterviewCalendarFeed = async (actor: InterviewActor) => {
+    const filter: InterviewFilter = {};
+
+    if (actor.role === "candidate") {
+        const applications = await Application.find({ candidate_id: actor.id }).select("_id");
+        filter.application_id = {
+            $in: applications.map((application) => application._id),
+        };
+    } else if (actor.role === "recruiter") {
+        if (!actor.company_id) {
+            return {
+                success: false as const,
+                statusCode: 403,
+                message: "Recruiter is not assigned to a company",
+            };
+        }
+
+        const jobs = await Job.find({ company_id: actor.company_id }).select("_id");
+        const applications = await Application.find({
+            job_id: { $in: jobs.map((job) => job._id) },
+        }).select("_id");
+        filter.application_id = {
+            $in: applications.map((application) => application._id),
+        };
+    }
+
+    const interviews = await Interview.find({
+        ...filter,
+        status: "scheduled",
+        scheduled_at: { $gte: new Date() },
+    }).sort({ scheduled_at: 1, _id: 1 });
+
+    return {
+        success: true as const,
+        filename: "jobfusion-interviews.ics",
+        calendar: createIcsCalendar(interviews, "JobFusion"),
+    };
 };
 
 export const setInterviewReminder = async (interview_id: string, input: SetInterviewReminderInput, actor: InterviewActor) => {

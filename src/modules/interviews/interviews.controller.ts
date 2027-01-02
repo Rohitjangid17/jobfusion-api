@@ -3,7 +3,43 @@ import type { AuthenticatedRequest } from "../auth/auth.types.ts";
 import type { BookInterviewSlotInput, CreateInterviewInput, CreateInterviewMeetingInput, InterviewActor, SetInterviewReminderInput, SubmitInterviewFeedbackInput, UpdateInterviewInput } from "./interviews.types.ts";
 import { sendValidationError } from "../../middleware/validate-request.middleware.ts";
 import { getAvailableInterviewSlotsSchema, createInterviewMeetingSchema, setInterviewReminderSchema } from "./interviews.validation.ts";
-import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, getAvailableSlotsForApplication, getInterviewMeeting, getUpcomingInterviewReminders, getSingleInterviewById, getInterviewList, sendInterviewReminder, setInterviewReminder, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
+import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, getAvailableSlotsForApplication, getInterviewCalendar, getInterviewCalendarFeed, getInterviewMeeting, getUpcomingInterviewReminders, getSingleInterviewById, getInterviewList, sendInterviewReminder, setInterviewReminder, submitInterviewFeedbackById, updateInterviewById } from "./interviews.service.ts";
+
+export const getInterviewCalendarFile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await getInterviewCalendar(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+        res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+        res.status(200).send(result.calendar);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getInterviewCalendarFeedFile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await getInterviewCalendarFeed(actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+        res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+        res.status(200).send(result.calendar);
+    } catch (error) {
+        next(error);
+    }
+};
 
 export const getAvailableSlots = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
