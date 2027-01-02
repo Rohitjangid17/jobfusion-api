@@ -7,7 +7,7 @@ import Job from "../jobs/jobs.model.ts";
 import Notification from "../notifications/notifications.model.ts";
 import Interview from "./interviews.model.ts";
 import InterviewAvailability from "../interview-availability/interview-availability.model.ts";
-import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput, SetInterviewReminderInput, UpdateInterviewNotesInput } from "./interviews.types.ts";
+import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput, SetInterviewReminderInput, UpdateInterviewNotesInput, UpsertInterviewRecordingInput } from "./interviews.types.ts";
 import User from "../auth/auth.model.ts";
 import InterviewReminder from "./interview-reminders.model.ts";
 import { escapeIcsText, formatIcsDate } from "../../shared/utils/index.ts";
@@ -44,6 +44,133 @@ const getAccessibleInterview = async (interview_id: string, actor: InterviewActo
     }
 
     return { interview, application };
+};
+
+export const upsertInterviewRecording = async (interview_id: string, input: UpsertInterviewRecordingInput, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (actor.role !== "super-admin" && actor.role !== "admin" && actor.role !== "recruiter") {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "You are not authorized to manage interview recordings",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (input.recording_url !== undefined) result.interview.recording_url = input.recording_url;
+    if (input.transcript !== undefined) result.interview.recording_transcript = input.transcript;
+    if (input.status !== undefined) result.interview.recording_status = input.status;
+    if (input.duration_seconds !== undefined) result.interview.recording_duration_seconds = input.duration_seconds;
+    result.interview.recording_uploaded_by = new mongoose.Types.ObjectId(actor.id);
+    await result.interview.save();
+
+    return {
+        success: true as const,
+        message: "Interview recording updated successfully",
+        recording: {
+            interview_id: result.interview._id.toString(),
+            recording_url: result.interview.recording_url ?? null,
+            transcript: result.interview.recording_transcript ?? null,
+            status: result.interview.recording_status ?? "processing",
+            duration_seconds: result.interview.recording_duration_seconds ?? null,
+            uploaded_by: actor.id,
+            updated_at: result.interview.updatedAt,
+        },
+    };
+};
+
+export const getInterviewRecording = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (!result.interview.recording_status ||
+        result.interview.recording_status === "deleted") {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview recording not found",
+        };
+    }
+
+    return {
+        success: true as const,
+        message: "Interview recording fetched successfully",
+        recording: {
+            interview_id: result.interview._id.toString(),
+            recording_url: result.interview.recording_url ?? null,
+            transcript: actor.role === "candidate"
+                ? null
+                : result.interview.recording_transcript ?? null,
+            status: result.interview.recording_status,
+            duration_seconds: result.interview.recording_duration_seconds ?? null,
+            uploaded_by: result.interview.recording_uploaded_by?.toString() ?? null,
+            updated_at: result.interview.updatedAt,
+        },
+    };
+};
+
+export const deleteInterviewRecording = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (actor.role !== "super-admin" && actor.role !== "admin" && actor.role !== "recruiter") {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "You are not authorized to delete interview recordings",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    result.interview.recording_status = "deleted";
+    await result.interview.save();
+
+    return {
+        success: true as const,
+        message: "Interview recording deleted successfully",
+    };
 };
 
 export const updateInterviewNotesAndRubric = async (interview_id: string, input: UpdateInterviewNotesInput, actor: InterviewActor) => {
