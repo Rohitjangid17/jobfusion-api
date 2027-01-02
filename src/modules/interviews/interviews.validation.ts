@@ -64,3 +64,12 @@ export const updateInterviewNotesSchema = z.object({
 }).strict().refine((input) => Object.keys(input).length > 0, {
     message: "At least one field must be provided",
 });
+
+export const upsertInterviewRecordingSchema = z.object({
+    recording_url: z.string().trim().url().max(2048).optional(),
+    transcript: z.string().trim().max(50000).optional(),
+    status: z.enum(["processing", "ready", "failed", "deleted"]).optional(),
+    duration_seconds: z.number().int().min(0).max(86400).optional(),
+}).strict().refine((input) => Object.keys(input).length > 0, {
+    message: "At least one recording field must be provided",
+});

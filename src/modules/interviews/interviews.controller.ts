@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../auth/auth.types.ts";
-import type { BookInterviewSlotInput, CreateInterviewInput, CreateInterviewMeetingInput, InterviewActor, SetInterviewReminderInput, SubmitInterviewFeedbackInput, UpdateInterviewNotesInput, UpdateInterviewInput } from "./interviews.types.ts";
+import type { BookInterviewSlotInput, CreateInterviewInput, CreateInterviewMeetingInput, InterviewActor, SetInterviewReminderInput, SubmitInterviewFeedbackInput, UpdateInterviewNotesInput, UpdateInterviewInput, UpsertInterviewRecordingInput } from "./interviews.types.ts";
 import { sendValidationError } from "../../middleware/validate-request.middleware.ts";
-import { getAvailableInterviewSlotsSchema, createInterviewMeetingSchema, setInterviewReminderSchema, updateInterviewNotesSchema } from "./interviews.validation.ts";
-import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, getAvailableSlotsForApplication, getInterviewCalendar, getInterviewCalendarFeed, getInterviewMeeting, getInterviewNotesAndRubric, getUpcomingInterviewReminders, getSingleInterviewById, getInterviewList, sendInterviewReminder, setInterviewReminder, submitInterviewFeedbackById, updateInterviewById, updateInterviewNotesAndRubric } from "./interviews.service.ts";
+import { getAvailableInterviewSlotsSchema, createInterviewMeetingSchema, setInterviewReminderSchema, updateInterviewNotesSchema, upsertInterviewRecordingSchema } from "./interviews.validation.ts";
+import { cancelInterviewById, bookInterviewSlot, createInterviewJoinToken, createInterviewMeeting, createNewInterview, deleteInterviewMeeting, deleteInterviewRecording, getAvailableSlotsForApplication, getInterviewCalendar, getInterviewCalendarFeed, getInterviewMeeting, getInterviewNotesAndRubric, getInterviewRecording, getUpcomingInterviewReminders, getSingleInterviewById, getInterviewList, sendInterviewReminder, setInterviewReminder, submitInterviewFeedbackById, updateInterviewById, updateInterviewNotesAndRubric, upsertInterviewRecording } from "./interviews.service.ts";
 
 export const updateNotesAndRubric = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -46,6 +46,68 @@ export const getNotesAndRubric = async (req: Request, res: Response, next: NextF
             message: result.message,
             data: { review: result.review },
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const upsertRecording = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const inputResult = upsertInterviewRecordingSchema.safeParse(req.body);
+        if (!inputResult.success) {
+            sendValidationError(res, inputResult.error);
+            return;
+        }
+
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await upsertInterviewRecording(req.params.interviewId as string, inputResult.data as UpsertInterviewRecordingInput, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { recording: result.recording },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getRecording = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await getInterviewRecording(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({
+            success: true,
+            message: result.message,
+            data: { recording: result.recording },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteRecording = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const actor = (req as AuthenticatedRequest).user as InterviewActor;
+        const result = await deleteInterviewRecording(req.params.interviewId as string, actor);
+
+        if (!result.success) {
+            res.status(result.statusCode).json({ success: false, message: result.message });
+            return;
+        }
+
+        res.status(200).json({ success: true, message: result.message });
     } catch (error) {
         next(error);
     }

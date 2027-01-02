@@ -100,6 +100,28 @@ const interviewSchema = new Schema(
             ],
             default: [],
         },
+        recording_url: {
+            type: String,
+            trim: true,
+            maxlength: 2048,
+        },
+        recording_transcript: {
+            type: String,
+            trim: true,
+            maxlength: 50000,
+        },
+        recording_status: {
+            type: String,
+            enum: ["processing", "ready", "failed", "deleted"],
+        },
+        recording_duration_seconds: {
+            type: Number,
+            min: 0,
+        },
+        recording_uploaded_by: {
+            type: Schema.Types.ObjectId,
+            ref: "User",
+        },
     },
     { timestamps: true }
 );
