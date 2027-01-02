@@ -2,8 +2,8 @@ import { Router } from "express";
 import authenticate from "../../middleware/authenticate.middleware.ts";
 import authorize from "../../middleware/authorize.middleware.ts";
 import validateRequest from "../../middleware/validate-request.middleware.ts";
-import { bookInterview, cancelInterview, createInterview, createMeeting, deleteMeeting, getAvailableSlots, getInterviewById, getInterviews, getInterviewCalendarFeedFile, getInterviewCalendarFile, getMeeting, getMeetingToken, getUpcomingReminders, sendReminder, setReminder, submitInterviewFeedback, updateInterview } from "./interviews.controller.ts";
-import { bookInterviewSlotSchema, createInterviewMeetingSchema, createInterviewSchema, setInterviewReminderSchema, submitInterviewFeedbackSchema, updateInterviewSchema } from "./interviews.validation.ts";
+import { bookInterview, cancelInterview, createInterview, createMeeting, deleteMeeting, getAvailableSlots, getInterviewById, getInterviews, getInterviewCalendarFeedFile, getInterviewCalendarFile, getMeeting, getMeetingToken, getNotesAndRubric, getUpcomingReminders, sendReminder, setReminder, submitInterviewFeedback, updateInterview, updateNotesAndRubric } from "./interviews.controller.ts";
+import { bookInterviewSlotSchema, createInterviewMeetingSchema, createInterviewSchema, setInterviewReminderSchema, submitInterviewFeedbackSchema, updateInterviewNotesSchema, updateInterviewSchema } from "./interviews.validation.ts";
 
 const router = Router();
 
@@ -20,6 +20,8 @@ router.get("/:interviewId/calendar.ics", authorize("admin", "recruiter", "candid
 router.get("/:interviewId/meeting", authorize("admin", "recruiter", "candidate"), getMeeting);
 router.delete("/:interviewId/meeting", authorize("admin", "recruiter"), deleteMeeting);
 router.post("/:interviewId/meeting-token", authorize("admin", "recruiter", "candidate"), getMeetingToken);
+router.patch("/:interviewId/notes", authorize("admin", "recruiter"), validateRequest(updateInterviewNotesSchema), updateNotesAndRubric);
+router.get("/:interviewId/notes", authorize("admin", "recruiter"), getNotesAndRubric);
 router.post("/", authorize("admin", "recruiter"), validateRequest(createInterviewSchema), createInterview);
 router.get("/", authorize("admin", "recruiter", "candidate"), getInterviews);
 router.get("/:interviewId", authorize("admin", "recruiter", "candidate"), getInterviewById);

@@ -7,7 +7,7 @@ import Job from "../jobs/jobs.model.ts";
 import Notification from "../notifications/notifications.model.ts";
 import Interview from "./interviews.model.ts";
 import InterviewAvailability from "../interview-availability/interview-availability.model.ts";
-import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput, SetInterviewReminderInput } from "./interviews.types.ts";
+import type { CreateInterviewInput, InterviewActor, InterviewFilter, SubmitInterviewFeedbackInput, UpdateInterviewInput, GetAvailableInterviewSlotsInput, BookInterviewSlotInput, CreateInterviewMeetingInput, SetInterviewReminderInput, UpdateInterviewNotesInput } from "./interviews.types.ts";
 import User from "../auth/auth.model.ts";
 import InterviewReminder from "./interview-reminders.model.ts";
 import { escapeIcsText, formatIcsDate } from "../../shared/utils/index.ts";
@@ -44,6 +44,114 @@ const getAccessibleInterview = async (interview_id: string, actor: InterviewActo
     }
 
     return { interview, application };
+};
+
+export const updateInterviewNotesAndRubric = async (interview_id: string, input: UpdateInterviewNotesInput, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (actor.role !== "admin" && actor.role !== "recruiter") {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "You are not authorized to update interview notes",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (input.notes !== undefined) {
+        result.interview.interview_notes = input.notes;
+    }
+
+    if (input.rubric !== undefined) {
+        result.interview.set("rubric", input.rubric.map((item) => ({
+            criterion: item.criterion,
+            score: item.score,
+            max_score: item.max_score,
+            comments: item.comments ?? null,
+        })));
+    }
+    await result.interview.save();
+
+    const rubric = (result.interview.rubric ?? []).map((item) => ({
+        criterion: item.criterion,
+        score: item.score,
+        max_score: item.max_score,
+        comments: item.comments ?? null,
+    }));
+    const totalScore = rubric.reduce((total, item) => total + item.score, 0);
+    const maxScore = rubric.reduce((total, item) => total + item.max_score, 0);
+
+    return {
+        success: true as const,
+        message: "Interview notes and rubric updated successfully",
+        review: {
+            notes: result.interview.interview_notes ?? null,
+            rubric,
+            total_score: totalScore,
+            max_score: maxScore,
+        },
+    };
+};
+
+export const getInterviewNotesAndRubric = async (interview_id: string, actor: InterviewActor) => {
+    if (!mongoose.isValidObjectId(interview_id)) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    if (actor.role === "candidate") {
+        return {
+            success: false as const,
+            statusCode: 403,
+            message: "You are not authorized to view interview notes",
+        };
+    }
+
+    const result = await getAccessibleInterview(interview_id, actor);
+    if (!result) {
+        return {
+            success: false as const,
+            statusCode: 404,
+            message: "Interview not found",
+        };
+    }
+
+    const rubric = (result.interview.rubric ?? []).map((item) => ({
+        criterion: item.criterion,
+        score: item.score,
+        max_score: item.max_score,
+        comments: item.comments ?? null,
+    }));
+    const totalScore = rubric.reduce((total, item) => total + item.score, 0);
+    const maxScore = rubric.reduce((total, item) => total + item.max_score, 0);
+
+    return {
+        success: true as const,
+        message: "Interview notes and rubric fetched successfully",
+        review: {
+            notes: result.interview.interview_notes ?? null,
+            rubric,
+            total_score: totalScore,
+            max_score: maxScore,
+        },
+    };
 };
 
 const createIcsCalendar = (interviews: Array<{ _id: mongoose.Types.ObjectId; scheduled_at: Date; duration_minutes: number; meeting_url?: string | null; status: string; }>, titlePrefix: string): string => {

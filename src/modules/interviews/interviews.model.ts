@@ -65,6 +65,41 @@ const interviewSchema = new Schema(
         feedback_submitted_at: {
             type: Date,
         },
+        interview_notes: {
+            type: String,
+            trim: true,
+            maxlength: 10000,
+        },
+        rubric: {
+            type: [
+                {
+                    criterion: {
+                        type: String,
+                        required: true,
+                        trim: true,
+                        maxlength: 150,
+                    },
+                    score: {
+                        type: Number,
+                        required: true,
+                        min: 0,
+                        max: 10,
+                    },
+                    max_score: {
+                        type: Number,
+                        default: 10,
+                        min: 1,
+                        max: 10,
+                    },
+                    comments: {
+                        type: String,
+                        trim: true,
+                        maxlength: 2000,
+                    },
+                },
+            ],
+            default: [],
+        },
     },
     { timestamps: true }
 );

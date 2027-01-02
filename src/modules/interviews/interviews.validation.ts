@@ -49,3 +49,18 @@ export const createInterviewMeetingSchema = z.object({
     provider: z.enum(["internal", "jitsi", "custom"]).default("jitsi"),
     meeting_url: z.string().trim().url().max(2048).optional(),
 }).strict();
+
+export const updateInterviewNotesSchema = z.object({
+    notes: z.string().trim().max(10000).optional(),
+    rubric: z.array(z.object({
+        criterion: z.string().trim().min(1).max(150),
+        score: z.number().int().min(0).max(10),
+        max_score: z.number().int().min(1).max(10).default(10),
+        comments: z.string().trim().max(2000).optional(),
+    }).refine((input) => input.score <= input.max_score, {
+        message: "Score cannot exceed max score",
+        path: ["score"],
+    })).max(50).optional(),
+}).strict().refine((input) => Object.keys(input).length > 0, {
+    message: "At least one field must be provided",
+});
